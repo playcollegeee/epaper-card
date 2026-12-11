@@ -1,21 +1,22 @@
 import { cardFromParams } from "@/lib/card";
-import { convert } from "@/lib/epd";
+import { convert, toPanelId } from "@/lib/epd";
 import { renderCard } from "@/lib/render";
 
-// 名片預覽：GET /api/preview?org=&name=&title=&line=
-//   預設回傳模擬面板顏色的 PNG；加 format=bin 下載 28,800 bytes 面板檔（可用 v0 韌體網頁上傳測試）
+// 名片預覽：GET /api/preview?org=&name=&title=&line=&panel=370|154
+//   預設回傳模擬面板顏色的 PNG；加 format=bin 下載面板檔（可用 v0 韌體網頁上傳測試）
 export const runtime = "nodejs";
 
 export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
   const card = cardFromParams(params);
+  const panel = toPanelId(params.get("panel"));
   try {
-    const { frame, preview } = await convert(await renderCard(card));
+    const { frame, preview } = await convert(await renderCard(card, panel), panel);
     if (params.get("format") === "bin") {
       return new Response(new Uint8Array(frame), {
         headers: {
           "Content-Type": "application/octet-stream",
-          "Content-Disposition": 'attachment; filename="card.bin"',
+          "Content-Disposition": `attachment; filename="card-${panel}.bin"`,
           "Cache-Control": "no-store",
         },
       });
