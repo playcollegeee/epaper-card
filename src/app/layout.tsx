@@ -3,12 +3,12 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "電子紙名片",
-  description: "六色電子紙名片：網頁編輯、按鍵更新",
+  description: "在網頁上編輯名片，按一下按鍵，電子紙名片就換成新內容。",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="zh-Hant-TW">
+    <html lang="zh-Hant">
       <body>{children}</body>
     </html>
   );

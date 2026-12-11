@@ -3,10 +3,11 @@ import Editor from "./Editor";
 
 export const metadata: Metadata = { title: "編輯名片｜電子紙名片" };
 
-export default function EditorPage() {
+export default function EditPage() {
   return (
     <main>
-      <h1 style={{ textAlign: "center", margin: "24px 0 0" }}>編輯電子紙名片</h1>
+      <h1>編輯名片</h1>
+      <p className="note">右邊是模擬 1.54 吋六色電子紙的樣子，顏色以實機色卡校正。</p>
       <Editor />
     </main>
   );
