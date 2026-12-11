@@ -1,11 +1,11 @@
-// 1.54 吋六色電子紙（240×240，IST7513）轉檔：選色、打包成 28,800 bytes
-// 調色盤與演算法移植自 D:\dev\epaper\epd154_colortest\epd154_palette.py（實機色卡實測值）
+// 六色電子紙轉檔：選色、打包成面板格式（每像素 4 bit）
+// 調色盤與演算法移植自 D:\dev\epaper\epd154_colortest\epd154_palette.py（1.54 吋實機色卡實測值）
+// 3.7 吋還沒拍色卡，暫時沿用 1.54 吋的調色盤（推測兩片面板顏色相近，實測後再分開）
 
 import sharp from "sharp";
 
-export const W = 240;
-export const H = 240;
-export const FRAME_BYTES = (W * H) / 2;
+import { PANELS, DEFAULT_PANEL, type PanelId } from "./panels";
+export * from "./panels";
 
 // 色碼：0 黑 1 白 2 黃 3 紅 5 藍 6 綠；兩碼不同＝2×2 棋盤格混色
 // 數值是照片量測值（白平衡前），下方以白色為基準校正到 0..255
@@ -54,15 +54,16 @@ function nearestIndex(r: number, g: number, b: number): number {
 }
 
 export type Converted = {
-  frame: Buffer; // 28,800 bytes，給裝置
+  frame: Buffer; // 給裝置（1.54 吋 28,800 bytes；3.7 吋 172,800 bytes）
   preview: Buffer; // 模擬面板顏色的 PNG（放大 2 倍）
 };
 
 /**
- * 把任意圖片轉成面板格式。名片以文字和色塊為主，用「最接近色」不抖動，字比較乾淨。
+ * 把任意圖片轉成指定面板的格式。名片以文字和色塊為主，用「最接近色」不抖動，字比較乾淨。
  * 每像素 4 bit，行優先，高半字節 = 偶數 x。
  */
-export async function convert(input: Buffer): Promise<Converted> {
+export async function convert(input: Buffer, panelId: PanelId = DEFAULT_PANEL): Promise<Converted> {
+  const { w: W, h: H, rotate180, bytes } = PANELS[panelId];
   const { data } = await sharp(input)
     .flatten({ background: "#ffffff" })
     .resize(W, H, { fit: "cover" })
@@ -70,15 +71,18 @@ export async function convert(input: Buffer): Promise<Converted> {
     .raw()
     .toBuffer({ resolveWithObject: true });
 
-  const frame = Buffer.alloc(FRAME_BYTES);
+  const frame = Buffer.alloc(bytes);
   const shown = Buffer.alloc(W * H * 3);
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const o = (y * W + x) * 3;
       const i = nearestIndex(data[o], data[o + 1], data[o + 2]);
       const code = PALETTE[i].pair[(x + y) & 1];
-      const byte = y * (W / 2) + (x >> 1);
-      frame[byte] |= (x & 1) === 0 ? code << 4 : code;
+      // 轉 180 度：(x, y) 寫到面板的 (W-1-x, H-1-y)
+      const px = rotate180 ? W - 1 - x : x;
+      const py = rotate180 ? H - 1 - y : y;
+      const byte = py * (W / 2) + (px >> 1);
+      frame[byte] |= (px & 1) === 0 ? code << 4 : code;
       const c = PALETTE[i].rgb;
       shown[o] = c[0];
       shown[o + 1] = c[1];
@@ -86,8 +90,10 @@ export async function convert(input: Buffer): Promise<Converted> {
     }
   }
 
+  // 預覽圖是正著看的樣子（不轉）；小面板放大 2 倍
+  const scale = W < 400 ? 2 : 1;
   const preview = await sharp(shown, { raw: { width: W, height: H, channels: 3 } })
-    .resize(W * 2, H * 2, { kernel: "nearest" })
+    .resize(W * scale, H * scale, { kernel: "nearest" })
     .png()
     .toBuffer();
   return { frame, preview };

@@ -2,17 +2,19 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DEMO_CARD, LIMITS, type CardData } from "@/lib/card";
+import { DEFAULT_PANEL, PANELS, type PanelId } from "@/lib/panels";
 
 const FIELDS: { key: keyof CardData; label: string; hint: string }[] = [
   { key: "org", label: "單位", hint: "例：公司或學校名稱" },
   { key: "name", label: "姓名", hint: "最多 8 個字" },
   { key: "title", label: "職稱", hint: "例：課程老師、業務經理" },
-  { key: "line", label: "LINE ID", hint: "會產生加好友的 QR code；空白就不放" },
+  { key: "line", label: "LINE ID", hint: "填 ID 或加好友網址都可以，會產生 QR code；空白就不放" },
 ];
 
 export default function Editor() {
   const [card, setCard] = useState<CardData>(DEMO_CARD);
-  const [query, setQuery] = useState(() => new URLSearchParams(DEMO_CARD).toString());
+  const [panel, setPanel] = useState<PanelId>(DEFAULT_PANEL);
+  const [query, setQuery] = useState(() => new URLSearchParams({ ...DEMO_CARD, panel: DEFAULT_PANEL }).toString());
   const [loading, setLoading] = useState(true);
   const imgRef = useRef<HTMLImageElement>(null);
   const [device, setDevice] = useState("");
@@ -31,7 +33,7 @@ export default function Editor() {
     const res = await fetch(`/api/cards/${encodeURIComponent(device)}`, {
       method: "PUT",
       headers: { Authorization: `Bearer ${adminKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify(card),
+      body: JSON.stringify({ ...card, panel }),
     });
     const j = await res.json().catch(() => ({}));
     setMsg(res.ok ? "已發布。按一下名片上的按鍵就會更新（約 30 秒）。" : `發布失敗：${j.error ?? res.status}`);
@@ -39,9 +41,9 @@ export default function Editor() {
 
   // 停手 0.5 秒才重新產生預覽，避免每打一個字就請伺服器畫一次
   useEffect(() => {
-    const t = setTimeout(() => setQuery(new URLSearchParams(card).toString()), 500);
+    const t = setTimeout(() => setQuery(new URLSearchParams({ ...card, panel }).toString()), 500);
     return () => clearTimeout(t);
-  }, [card]);
+  }, [card, panel]);
   // 換內容就顯示「產生中」；圖片若在程式接手前就載完（第一次開頁），直接當作已完成
   useEffect(() => setLoading(!imgRef.current?.complete), [query]);
 
@@ -50,6 +52,15 @@ export default function Editor() {
   return (
     <div className="editor">
       <form onSubmit={(e) => e.preventDefault()}>
+        <fieldset className="field panels">
+          <legend>名片尺寸</legend>
+          {(Object.keys(PANELS) as PanelId[]).map((id) => (
+            <label key={id} className="radio">
+              <input type="radio" name="panel" checked={panel === id} onChange={() => setPanel(id)} />
+              {PANELS[id].label}
+            </label>
+          ))}
+        </fieldset>
         {FIELDS.map((f) => (
           <label key={f.key} className="field">
             {f.label}
@@ -82,8 +93,17 @@ export default function Editor() {
       </form>
       <div className="preview">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img ref={imgRef} src={src} alt="名片預覽" onLoad={() => setLoading(false)} />
-        <p className="note">{loading ? "產生預覽中…" : "240 × 240，六色電子紙"}</p>
+        <img
+          ref={imgRef}
+          src={src}
+          alt="名片預覽"
+          style={{ aspectRatio: `${PANELS[panel].w} / ${PANELS[panel].h}` }}
+          onLoad={() => setLoading(false)}
+        />
+        <p className="note">
+          {loading ? "產生預覽中…" : `${PANELS[panel].w} × ${PANELS[panel].h}，六色電子紙`}
+          {panel === "370" && !loading ? "（顏色暫用 1.54 吋色卡，實測後再校正）" : ""}
+        </p>
       </div>
     </div>
   );
