@@ -1,7 +1,7 @@
 import { checkBearer } from "@/lib/auth";
 import { DEMO_CARD } from "@/lib/card";
-import { convert, isFrameSize, toPanelId } from "@/lib/epd";
-import { renderCard } from "@/lib/render";
+import { isFrameSize, toAccentId, toPanelId, toTemplateId } from "@/lib/epd";
+import { makeCard } from "@/lib/make";
 import { frameEtag, isDeviceId, loadFrame, storeReady } from "@/lib/store";
 
 // 裝置下載畫面：GET /api/epd/<裝置序號>
@@ -16,8 +16,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ device: string 
 
   let frame: Uint8Array | null;
   if (device === "demo") {
-    const panel = toPanelId(new URL(req.url).searchParams.get("panel"));
-    frame = (await convert(await renderCard(DEMO_CARD, panel), panel)).frame;
+    const q = new URL(req.url).searchParams;
+    frame = (await makeCard(DEMO_CARD, toPanelId(q.get("panel")), toTemplateId(q.get("style")), toAccentId(q.get("accent")))).frame;
   } else {
     if (!checkBearer(req, "EPD_DEVICE_KEY")) return new Response("unauthorized", { status: 401 });
     if (!isDeviceId(device)) return new Response("bad device id", { status: 400 });

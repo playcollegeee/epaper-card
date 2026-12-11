@@ -1,14 +1,24 @@
 // 名片排版：用 next/og 把版面畫成 PNG，再交給 epd.ts 轉成面板格式
-// 版面依 2026-11 已定案的名片風格：極簡留白、品牌四色條
-//   1.54 吋（240×240）：左資訊右 QR
-//   3.7 吋（480×720 直式）：上方大字姓名職稱，下方大 QR
+//   1.54 吋（240×240）：一種版型
+//   3.7 吋：12 種版型（直式 480×720、橫式 720×480 各六種），可選主題色
+// 參考 Vistaprint 2026 名片趨勢與 PRO360 名片範例，挑電子紙做得到的：細線留白、直書、字首徽章、藍圖格線、重複圖紋、撞色
+// 設計原則：通用、任何行業都能用；大色塊和粗線只用面板純色（ACCENTS），小字一律黑或白
 
 import { ImageResponse } from "next/og";
+import type { ReactElement } from "react";
 import QRCode from "qrcode";
-import { lineLabel, lineUrl, type CardData } from "./card";
-import { DEFAULT_PANEL, PANELS, type PanelId } from "./epd";
-
-const BRAND = ["#FBC20F", "#5CBEAA", "#EA5754", "#5098D2"]; // 黃 綠 紅 藍
+import { lineLabel, lineUrl, qrKind, type CardData } from "./card";
+import {
+  ACCENTS,
+  DEFAULT_ACCENT,
+  DEFAULT_PANEL,
+  DEFAULT_TEMPLATE,
+  isLandscape,
+  PANELS,
+  type AccentId,
+  type PanelId,
+  type TemplateId,
+} from "./epd";
 
 // 中文字型：向 Google Fonts 取「只含用到的字」的子集，避免每次下載整套字型
 const fontCache = new Map<string, ArrayBuffer>();
@@ -58,17 +68,36 @@ function fitSize(text: string, maxWidth: number, base: number, spacing: number):
   return Math.max(12, Math.min(base, Math.floor((maxWidth - spacing * n) / units)));
 }
 
-function brandBar(height: number) {
-  return (
-    <div style={{ display: "flex", height }}>
-      {BRAND.map((c) => (
-        <div key={c} style={{ flex: 1, background: c }} />
-      ))}
-    </div>
-  );
+
+type Theme = {
+  accent: string; // 主題色（大色塊、粗線）
+  onAccent: string; // 色塊上的字
+  accentText: string; // 白底上的強調字（黃色太淡，改用黑）
+};
+
+function theme(id: AccentId): Theme {
+  const accent = ACCENTS.find((a) => a.id === id)?.color ?? "#000000";
+  return {
+    accent,
+    onAccent: id === "yellow" ? "#000000" : "#ffffff",
+    accentText: id === "yellow" ? "#000000" : accent,
+  };
 }
 
-function qrImg(qr: { svg: string; size: number } | null) {
+type Parts = { card: CardData; t: Theme; label: string; kind: string; qrUrl: string };
+
+const page = (w: number, h: number, extra: Record<string, string | number> = {}) => ({
+  width: w,
+  height: h,
+  display: "flex",
+  background: "#ffffff",
+  color: "#000000",
+  fontFamily: "NotoTC",
+  ...extra,
+});
+
+function qrImg(text: string, maxPx: number) {
+  const qr = qrSvg(text, maxPx);
   if (!qr) return null;
   return (
     // eslint-disable-next-line @next/next/no-img-element
@@ -81,108 +110,459 @@ function qrImg(qr: { svg: string; size: number } | null) {
   );
 }
 
-/** 1.54 吋：240×240，左資訊右 QR */
-function layout154(card: CardData, label: string) {
-  const qr = qrSvg(lineUrl(card.line), 110);
+/** 電話、Email 一行一個 */
+function contacts(card: CardData, size: number, color = "#000000", align: "flex-start" | "center" = "flex-start") {
+  const rows = [card.phone, card.email].filter(Boolean);
+  if (!rows.length) return null;
   return (
-    <div
-      style={{
-        width: 240,
-        height: 240,
-        display: "flex",
-        flexDirection: "column",
-        background: "#ffffff",
-        color: "#000000",
-        fontFamily: "NotoTC",
-      }}
-    >
-      <div style={{ display: "flex", flexDirection: "column", padding: "16px 14px 0 14px" }}>
-        <div style={{ fontSize: 13, fontWeight: 400 }}>{card.org}</div>
-        <div style={{ fontSize: fitSize(card.name, 212, 38, 2), fontWeight: 700, marginTop: 6, letterSpacing: 2 }}>
-          {card.name}
+    <div style={{ display: "flex", flexDirection: "column", alignItems: align, fontSize: size, color, gap: 4 }}>
+      {rows.map((r) => (
+        <div key={r} style={{ display: "flex" }}>
+          {r}
         </div>
-        <div style={{ fontSize: 16, fontWeight: 400, marginTop: 2, color: "#EA5754" }}>{card.title}</div>
-      </div>
-      <div
-        style={{
-          display: "flex",
-          flex: 1,
-          alignItems: "flex-end",
-          justifyContent: "space-between",
-          padding: "0 10px 8px 14px",
-        }}
-      >
-        <div style={{ display: "flex", flexDirection: "column", fontSize: 12, marginBottom: 6, maxWidth: 100 }}>
-          {label ? <div style={{ fontWeight: 700 }}>LINE</div> : null}
-          {label ? <div>{label}</div> : null}
-        </div>
-        {qrImg(qr)}
-      </div>
-      {brandBar(8)}
+      ))}
     </div>
   );
 }
 
-/** 3.7 吋：480×720 直式，上方大字、下方大 QR */
-function layout370(card: CardData, label: string) {
-  const qr = qrSvg(lineUrl(card.line), 250);
+/** QR 下方的小字：「LINE｜id」或「網站｜example.com」 */
+function qrCaption(p: Parts, size: number, color = "#000000") {
+  if (!p.label) return null;
   return (
-    <div
-      style={{
-        width: 480,
-        height: 720,
-        display: "flex",
-        flexDirection: "column",
-        background: "#ffffff",
-        color: "#000000",
-        fontFamily: "NotoTC",
-      }}
-    >
-      {brandBar(14)}
-      <div style={{ display: "flex", flexDirection: "column", padding: "40px 40px 0 40px" }}>
-        <div style={{ fontSize: 26, fontWeight: 400 }}>{card.org}</div>
+    <div style={{ display: "flex", fontSize: size, color, marginTop: 6 }}>
+      <span style={{ fontWeight: 700, marginRight: 8 }}>{p.kind}</span>
+      <span>{p.label}</span>
+    </div>
+  );
+}
+
+function qrBlock(p: Parts, px: number, color = "#000000") {
+  if (!p.qrUrl) return null;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+      {qrImg(p.qrUrl, px)}
+      {qrCaption(p, 18, color)}
+    </div>
+  );
+}
+
+/** 1.54 吋：240×240，左資訊右 QR，底部主題色條 */
+function layout154(p: Parts) {
+  const { card, t } = p;
+  return (
+    <div style={page(240, 240, { flexDirection: "column" })}>
+      <div style={{ display: "flex", flexDirection: "column", padding: "18px 14px 0 14px" }}>
+        <div style={{ fontSize: fitSize(card.name, 212, 38, 2), fontWeight: 700, letterSpacing: 2 }}>{card.name}</div>
+        <div style={{ fontSize: 16, marginTop: 2, color: t.accentText }}>{card.title}</div>
+        <div style={{ fontSize: 13, marginTop: 4 }}>{card.org}</div>
+      </div>
+      <div style={{ display: "flex", flex: 1, alignItems: "flex-end", justifyContent: "space-between", padding: "0 10px 8px 14px" }}>
+        <div style={{ display: "flex", flexDirection: "column", fontSize: 12, marginBottom: 4, maxWidth: 110 }}>
+          {card.phone ? <div>{card.phone}</div> : null}
+        </div>
+        {qrImg(p.qrUrl, 108)}
+      </div>
+      <div style={{ display: "flex", height: 10, background: t.accent }} />
+    </div>
+  );
+}
+
+/** 直式・極簡：大量留白，主題色只出現在一條短線和職稱 */
+function pMinimal(p: Parts) {
+  const { card, t } = p;
+  return (
+    <div style={page(480, 720, { flexDirection: "column", padding: "56px 44px 44px 44px" })}>
+      <div style={{ width: 64, height: 10, background: t.accent }} />
+      <div style={{ fontSize: fitSize(card.name, 392, 88, 6), fontWeight: 700, marginTop: 36, letterSpacing: 6 }}>
+        {card.name}
+      </div>
+      <div style={{ fontSize: 32, marginTop: 8, color: t.accentText }}>{card.title}</div>
+      <div style={{ fontSize: 24, marginTop: 18 }}>{card.org}</div>
+      <div style={{ display: "flex", flex: 1 }} />
+      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", flexDirection: "column", marginBottom: 8 }}>{contacts(card, 21)}</div>
+        {qrBlock(p, 190)}
+      </div>
+    </div>
+  );
+}
+
+/** 直式・大色塊：上半部主題色，姓名反白 */
+function pBlock(p: Parts) {
+  const { card, t } = p;
+  return (
+    <div style={page(480, 720, { flexDirection: "column" })}>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "flex-end",
+          height: 320,
+          background: t.accent,
+          color: t.onAccent,
+          padding: "0 44px 36px 44px",
+        }}
+      >
+        <div style={{ fontSize: fitSize(card.name, 392, 88, 6), fontWeight: 700, letterSpacing: 6 }}>{card.name}</div>
+        <div style={{ fontSize: 30, marginTop: 6 }}>{card.title}</div>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", flex: 1, padding: "32px 44px 40px 44px" }}>
+        <div style={{ fontSize: 26, fontWeight: 700 }}>{card.org}</div>
+        <div style={{ display: "flex", marginTop: 14 }}>{contacts(card, 21)}</div>
+        <div style={{ display: "flex", flex: 1 }} />
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>{qrBlock(p, 170)}</div>
+      </div>
+    </div>
+  );
+}
+
+/** 直式・經典置中：粗外框、全部置中 */
+function pCenter(p: Parts) {
+  const { card, t } = p;
+  return (
+    <div style={page(480, 720, { flexDirection: "column", alignItems: "center", padding: 18 })}>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          flex: 1,
+          width: "100%",
+          border: `6px solid ${t.accent === "#FFFF38" ? "#000000" : t.accent}`,
+          padding: "52px 24px 32px 24px",
+        }}
+      >
+        <div style={{ fontSize: 22, letterSpacing: 4, display: "flex" }}>{card.org}</div>
+        <div style={{ fontSize: fitSize(card.name, 360, 80, 10), fontWeight: 700, marginTop: 28, letterSpacing: 10, display: "flex" }}>
+          {card.name}
+        </div>
+        <div style={{ width: 90, height: 8, background: t.accent, marginTop: 18, display: "flex" }} />
+        <div style={{ fontSize: 28, marginTop: 18, display: "flex" }}>{card.title}</div>
+        <div style={{ display: "flex", flex: 1 }} />
+        {qrBlock(p, 180)}
+        <div style={{ display: "flex", marginTop: 16 }}>{contacts(card, 19, "#000000", "center")}</div>
+      </div>
+    </div>
+  );
+}
+
+/** 直式・幾何：右上角大圓、左下小方塊，活潑但不雜 */
+function pGeo(p: Parts) {
+  const { card, t } = p;
+  return (
+    <div style={page(480, 720, { flexDirection: "column", position: "relative" })}>
+      <div
+        style={{
+          position: "absolute",
+          top: -140,
+          right: -140,
+          width: 380,
+          height: 380,
+          borderRadius: 190,
+          background: t.accent,
+          display: "flex",
+        }}
+      />
+      <div style={{ position: "absolute", top: 210, right: 44, width: 44, height: 44, background: "#000000", display: "flex" }} />
+      <div style={{ display: "flex", flexDirection: "column", padding: "270px 44px 44px 44px", flex: 1 }}>
+        <div style={{ fontSize: fitSize(card.name, 392, 84, 6), fontWeight: 700, letterSpacing: 6 }}>{card.name}</div>
+        <div style={{ fontSize: 30, marginTop: 6, color: t.accentText }}>{card.title}</div>
+        <div style={{ fontSize: 23, marginTop: 14 }}>{card.org}</div>
+        <div style={{ display: "flex", flex: 1 }} />
+        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between" }}>
+          <div style={{ display: "flex", marginBottom: 8 }}>{contacts(card, 20)}</div>
+          {qrBlock(p, 160)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 橫式・左右分欄：左邊主題色欄放姓名，右邊白底放聯絡資訊與 QR */
+function lSplit(p: Parts) {
+  const { card, t } = p;
+  return (
+    <div style={page(720, 480)}>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
+          width: 300,
+          background: t.accent,
+          color: t.onAccent,
+          padding: "0 32px",
+        }}
+      >
+        <div style={{ fontSize: fitSize(card.name, 236, 72, 4), fontWeight: 700, letterSpacing: 4 }}>{card.name}</div>
+        <div style={{ fontSize: 26, marginTop: 10 }}>{card.title}</div>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", flex: 1, padding: "44px 36px 36px 36px" }}>
+        <div style={{ fontSize: 26, fontWeight: 700 }}>{card.org}</div>
+        <div style={{ display: "flex", marginTop: 14 }}>{contacts(card, 20)}</div>
+        <div style={{ display: "flex", flex: 1 }} />
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>{qrBlock(p, 190)}</div>
+      </div>
+    </div>
+  );
+}
+
+/** 橫式・雜誌大字：超大姓名＋主題色底線，下方一排聯絡資訊 */
+function lEditorial(p: Parts) {
+  const { card, t } = p;
+  return (
+    <div style={page(720, 480, { padding: "44px 40px 36px 48px" })}>
+      <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
+        <div style={{ fontSize: 22, letterSpacing: 2 }}>{card.org}</div>
+        <div style={{ fontSize: fitSize(card.name, 400, 116, 8), fontWeight: 700, letterSpacing: 8, lineHeight: 1.1, marginTop: 10 }}>
+          {card.name}
+        </div>
+        <div style={{ width: 120, height: 12, background: t.accent, marginTop: 14 }} />
+        <div style={{ fontSize: 30, marginTop: 16 }}>{card.title}</div>
+        <div style={{ display: "flex", flex: 1 }} />
+        {contacts(card, 20)}
+      </div>
+      <div style={{ display: "flex", alignItems: "flex-end" }}>{qrBlock(p, 200)}</div>
+    </div>
+  );
+}
+
+/** 橫式・黑底：黑底白字，主題色做職稱與細節（主題色選黑時改用黃） */
+function lDark(p: Parts) {
+  const { card } = p;
+  const pop = p.t.accent === "#000000" ? "#FFFF38" : p.t.accent;
+  return (
+    <div style={page(720, 480, { background: "#000000", color: "#ffffff", padding: "48px 40px 40px 48px" })}>
+      <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
+        <div style={{ width: 56, height: 8, background: pop }} />
+        <div style={{ fontSize: fitSize(card.name, 380, 88, 6), fontWeight: 700, letterSpacing: 6, marginTop: 24 }}>{card.name}</div>
+        <div style={{ fontSize: 28, marginTop: 8, color: pop === "#3A6DDE" || pop === "#BF2E23" || pop === "#689289" ? "#ffffff" : pop }}>
+          {card.title}
+        </div>
+        <div style={{ fontSize: 22, marginTop: 14 }}>{card.org}</div>
+        <div style={{ display: "flex", flex: 1 }} />
+        {contacts(card, 20, "#ffffff")}
+      </div>
+      <div style={{ display: "flex", alignItems: "flex-end" }}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", background: "#ffffff", padding: 10 }}>
+          {qrImg(p.qrUrl, 180)}
+          {qrCaption(p, 16)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 橫式・色帶：中間一條主題色寬帶橫過，姓名反白在帶上 */
+function lBand(p: Parts) {
+  const { card, t } = p;
+  return (
+    <div style={page(720, 480, { flexDirection: "column", position: "relative" })}>
+      <div style={{ display: "flex", fontSize: 22, padding: "40px 48px 0 48px", height: 110, alignItems: "flex-start" }}>
+        {card.org}
+      </div>
+      <div style={{ display: "flex", height: 150 }}>
         <div
           style={{
-            fontSize: fitSize(card.name, 400, 92, 6),
-            fontWeight: 700,
-            marginTop: 22,
-            letterSpacing: 6,
-            lineHeight: 1.1,
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "center",
+            flex: 1,
+            background: t.accent,
+            color: t.onAccent,
+            padding: "0 48px",
           }}
         >
-          {card.name}
+          <div style={{ fontSize: fitSize(card.name, 380, 76, 6), fontWeight: 700, letterSpacing: 6 }}>{card.name}</div>
+          <div style={{ fontSize: 26, marginTop: 4 }}>{card.title}</div>
         </div>
-        <div style={{ fontSize: 34, fontWeight: 400, marginTop: 10, color: "#EA5754" }}>{card.title}</div>
-        <div style={{ width: 72, height: 6, background: "#5098D2", marginTop: 28 }} />
+        <div style={{ display: "flex", width: 240 }} />
       </div>
-      <div
-        style={{
-          display: "flex",
-          flex: 1,
-          alignItems: "flex-end",
-          justifyContent: "space-between",
-          padding: "0 32px 28px 40px",
-        }}
-      >
-        <div style={{ display: "flex", flexDirection: "column", fontSize: 22, marginBottom: 14, maxWidth: 180 }}>
-          {label ? <div style={{ fontWeight: 700, fontSize: 26 }}>LINE</div> : null}
-          {label ? <div style={{ marginTop: 4 }}>{label}</div> : null}
-          {label ? <div style={{ marginTop: 10, fontSize: 18 }}>掃描加好友</div> : null}
-        </div>
-        {qrImg(qr)}
-      </div>
-      {brandBar(14)}
+      <div style={{ display: "flex", flex: 1, padding: "24px 48px 32px 48px" }}>{contacts(card, 20)}</div>
+      <div style={{ position: "absolute", right: 36, top: 70, display: "flex" }}>{qrBlock(p, 190)}</div>
     </div>
   );
 }
 
-export async function renderCard(card: CardData, panelId: PanelId = DEFAULT_PANEL): Promise<Buffer> {
-  const { w, h } = PANELS[panelId];
-  const label = lineLabel(card.line, panelId === "370" ? 16 : 12);
-  const allText = `${card.org}${card.name}${card.title}${label}LINE掃描加好友…`;
+/** 直式・直書：姓名、職稱由上往下直排，東方感（參考日式直式名片） */
+function pVertical(p: Parts) {
+  const { card, t } = p;
+  const col = (text: string, size: number, extra: Record<string, string | number> = {}) => (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", ...extra }}>
+      {[...text].map((ch, i) => (
+        <div key={i} style={{ display: "flex", fontSize: size, lineHeight: 1.08 }}>
+          {ch}
+        </div>
+      ))}
+    </div>
+  );
+  const n = Math.max(1, [...card.name].length);
+  const nameSize = Math.min(128, Math.floor(600 / n));
+  const titleSize = Math.min(38, Math.floor(460 / Math.max(1, [...card.title].length)));
+  return (
+    <div style={page(480, 720, { padding: "48px 44px 44px 44px" })}>
+      <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
+        <div style={{ width: 10, height: 64, background: t.accent }} />
+        <div style={{ fontSize: 22, marginTop: 24, maxWidth: 200 }}>{card.org}</div>
+        <div style={{ display: "flex", marginTop: 16 }}>{contacts(card, 18)}</div>
+        <div style={{ display: "flex", flex: 1 }} />
+        {qrBlock(p, 170)}
+      </div>
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 18 }}>
+        {col(card.title, titleSize, { color: t.accentText, marginTop: nameSize * 0.6 })}
+        {col(card.name, nameSize, { fontWeight: 700 })}
+      </div>
+    </div>
+  );
+}
+
+/** 直式・字首徽章：用姓名第一個字做成圓形徽章，沒有 Logo 也有品牌感 */
+function pMonogram(p: Parts) {
+  const { card, t } = p;
+  const initial = [...card.name][0] ?? "";
+  return (
+    <div style={page(480, 720, { flexDirection: "column", alignItems: "center", padding: "52px 44px 40px 44px" })}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          width: 180,
+          height: 180,
+          borderRadius: 90,
+          background: t.accent,
+          color: t.onAccent,
+          fontSize: 104,
+          fontWeight: 700,
+        }}
+      >
+        {initial}
+      </div>
+      <div style={{ fontSize: fitSize(card.name, 392, 60, 8), fontWeight: 700, letterSpacing: 8, marginTop: 28, display: "flex" }}>
+        {card.name}
+      </div>
+      <div style={{ fontSize: 26, marginTop: 6, color: t.accentText, display: "flex" }}>{card.title}</div>
+      <div style={{ fontSize: 21, marginTop: 8, display: "flex" }}>{card.org}</div>
+      <div style={{ display: "flex", flex: 1 }} />
+      <div style={{ display: "flex", width: "100%", alignItems: "flex-end", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", marginBottom: 8 }}>{contacts(card, 19)}</div>
+        {qrBlock(p, 150)}
+      </div>
+    </div>
+  );
+}
+
+/** 橫式・藍圖：深色底＋白色格線，像工程藍圖（主題色當底色，黃色改用藍） */
+function lBlueprint(p: Parts) {
+  const { card } = p;
+  const bg = p.t.accent === "#FFFF38" ? "#3A6DDE" : p.t.accent;
+  const lines = [];
+  for (let x = 48; x < 720; x += 48)
+    lines.push(<div key={`x${x}`} style={{ position: "absolute", left: x, top: 0, width: 1, height: 480, background: "#ffffff", display: "flex" }} />);
+  for (let y = 48; y < 480; y += 48)
+    lines.push(<div key={`y${y}`} style={{ position: "absolute", left: 0, top: y, width: 720, height: 1, background: "#ffffff", display: "flex" }} />);
+  return (
+    <div style={page(720, 480, { background: bg, color: "#ffffff", position: "relative" })}>
+      {lines}
+      <div
+        style={{
+          position: "absolute",
+          left: 36,
+          top: 36,
+          right: 36,
+          bottom: 36,
+          border: "4px solid #ffffff",
+          background: bg,
+          display: "flex",
+          padding: "28px 28px 24px 32px",
+        }}
+      >
+        <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
+          <div style={{ fontSize: 18, letterSpacing: 4 }}>{card.org}</div>
+          <div style={{ fontSize: fitSize(card.name, 360, 80, 6), fontWeight: 700, letterSpacing: 6, marginTop: 14 }}>
+            {card.name}
+          </div>
+          <div style={{ fontSize: 26, marginTop: 6 }}>{card.title}</div>
+          <div style={{ display: "flex", flex: 1 }} />
+          {contacts(card, 19, "#ffffff")}
+        </div>
+        <div style={{ display: "flex", alignItems: "flex-end" }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", background: "#ffffff", padding: 8 }}>
+            {qrImg(p.qrUrl, 170)}
+            {qrCaption(p, 15)}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 橫式・圖紋：左側主題色圓點重複圖紋取代 Logo，右側資訊 */
+function lPattern(p: Parts) {
+  const { card, t } = p;
+  const dots = [];
+  for (let y = 18; y < 480; y += 40)
+    for (let x = 18 + (((y - 18) / 40) % 2) * 20; x < 240; x += 40)
+      dots.push(
+        <div
+          key={`${x}-${y}`}
+          style={{ position: "absolute", left: x, top: y, width: 16, height: 16, borderRadius: 8, background: t.accent, display: "flex" }}
+        />,
+      );
+  return (
+    <div style={page(720, 480)}>
+      <div style={{ display: "flex", position: "relative", width: 250, height: 480 }}>{dots}</div>
+      <div style={{ display: "flex", width: 8, background: "#000000" }} />
+      <div style={{ display: "flex", flexDirection: "column", flex: 1, padding: "44px 32px 32px 36px" }}>
+        <div style={{ fontSize: fitSize(card.name, 400, 72, 6), fontWeight: 700, letterSpacing: 6 }}>{card.name}</div>
+        <div style={{ fontSize: 26, marginTop: 6, color: t.accentText }}>{card.title}</div>
+        <div style={{ fontSize: 21, marginTop: 10 }}>{card.org}</div>
+        <div style={{ display: "flex", flex: 1 }} />
+        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between" }}>
+          <div style={{ display: "flex", marginBottom: 8 }}>{contacts(card, 18)}</div>
+          {qrBlock(p, 150)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const LAYOUTS: Record<TemplateId, (p: Parts) => ReactElement> = {
+  "p-minimal": pMinimal,
+  "p-block": pBlock,
+  "p-center": pCenter,
+  "p-geo": pGeo,
+  "l-split": lSplit,
+  "l-editorial": lEditorial,
+  "l-dark": lDark,
+  "l-band": lBand,
+  "p-vertical": pVertical,
+  "p-monogram": pMonogram,
+  "l-blueprint": lBlueprint,
+  "l-pattern": lPattern,
+};
+
+export async function renderCard(
+  card: CardData,
+  panelId: PanelId = DEFAULT_PANEL,
+  template: TemplateId = DEFAULT_TEMPLATE,
+  accent: AccentId = DEFAULT_ACCENT,
+): Promise<Buffer> {
+  const label = lineLabel(card.line, 22);
+  const parts: Parts = { card, t: theme(accent), label, kind: qrKind(card.line), qrUrl: lineUrl(card.line) };
+  const allText = `${card.name}${card.title}${card.org}${card.phone}${card.email}${label}LINE網站…`;
   const [regular, bold] = await Promise.all([loadFont(allText, 400), loadFont(allText, 700)]);
 
-  const img = new ImageResponse(panelId === "370" ? layout370(card, label) : layout154(card, label), {
+  let w = PANELS[panelId].w;
+  let h = PANELS[panelId].h;
+  let el: ReactElement;
+  if (panelId === "154") el = layout154(parts);
+  else {
+    if (isLandscape(template)) [w, h] = [h, w];
+    el = LAYOUTS[template](parts);
+  }
+
+  const img = new ImageResponse(el, {
     width: w,
     height: h,
     fonts: [

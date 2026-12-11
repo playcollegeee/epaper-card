@@ -2,19 +2,40 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DEMO_CARD, LIMITS, type CardData } from "@/lib/card";
-import { DEFAULT_PANEL, PANELS, type PanelId } from "@/lib/panels";
+import {
+  ACCENTS,
+  DEFAULT_ACCENT,
+  DEFAULT_PANEL,
+  DEFAULT_TEMPLATE,
+  isLandscape,
+  PANELS,
+  TEMPLATES,
+  type AccentId,
+  type PanelId,
+  type TemplateId,
+} from "@/lib/panels";
 
-const FIELDS: { key: keyof CardData; label: string; hint: string }[] = [
-  { key: "org", label: "單位", hint: "例：公司或學校名稱" },
-  { key: "name", label: "姓名", hint: "最多 8 個字" },
-  { key: "title", label: "職稱", hint: "例：課程老師、業務經理" },
-  { key: "line", label: "LINE ID", hint: "填 ID 或加好友網址都可以，會產生 QR code；空白就不放" },
+const FIELDS: { key: keyof CardData; label: string; hint: string; type?: string }[] = [
+  { key: "name", label: "姓名", hint: "名字長會自動縮小" },
+  { key: "title", label: "職稱", hint: "例：品牌設計師、業務經理、店長" },
+  { key: "org", label: "公司／品牌", hint: "選填" },
+  { key: "phone", label: "電話", hint: "選填", type: "tel" },
+  { key: "email", label: "Email", hint: "選填", type: "email" },
+  { key: "line", label: "QR code 連結", hint: "LINE ID、LINE 加好友網址或任何網址；空白就不放" },
 ];
 
 export default function Editor() {
   const [card, setCard] = useState<CardData>(DEMO_CARD);
   const [panel, setPanel] = useState<PanelId>(DEFAULT_PANEL);
-  const [query, setQuery] = useState(() => new URLSearchParams({ ...DEMO_CARD, panel: DEFAULT_PANEL }).toString());
+  const [style, setStyle] = useState<TemplateId>(DEFAULT_TEMPLATE);
+  const [accent, setAccent] = useState<AccentId>(DEFAULT_ACCENT);
+  // 縮圖用的內容（不含版型）；大預覽再加上版型
+  const [base, setBase] = useState(() =>
+    new URLSearchParams({ ...DEMO_CARD, panel: DEFAULT_PANEL, accent: DEFAULT_ACCENT }).toString(),
+  );
+  const query = `${base}&style=${style}`;
+  const landscape = panel === "370" && isLandscape(style);
+  const [w, h] = landscape ? [PANELS[panel].h, PANELS[panel].w] : [PANELS[panel].w, PANELS[panel].h];
   const [loading, setLoading] = useState(true);
   const imgRef = useRef<HTMLImageElement>(null);
   const [device, setDevice] = useState("");
@@ -33,7 +54,7 @@ export default function Editor() {
     const res = await fetch(`/api/cards/${encodeURIComponent(device)}`, {
       method: "PUT",
       headers: { Authorization: `Bearer ${adminKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ ...card, panel }),
+      body: JSON.stringify({ ...card, panel, style, accent }),
     });
     const j = await res.json().catch(() => ({}));
     setMsg(res.ok ? "已發布。按一下名片上的按鍵就會更新（約 30 秒）。" : `發布失敗：${j.error ?? res.status}`);
@@ -41,9 +62,9 @@ export default function Editor() {
 
   // 停手 0.5 秒才重新產生預覽，避免每打一個字就請伺服器畫一次
   useEffect(() => {
-    const t = setTimeout(() => setQuery(new URLSearchParams({ ...card, panel }).toString()), 500);
+    const t = setTimeout(() => setBase(new URLSearchParams({ ...card, panel, accent }).toString()), 500);
     return () => clearTimeout(t);
-  }, [card, panel]);
+  }, [card, panel, accent]);
   // 換內容就顯示「產生中」；圖片若在程式接手前就載完（第一次開頁），直接當作已完成
   useEffect(() => setLoading(!imgRef.current?.complete), [query]);
 
@@ -61,10 +82,41 @@ export default function Editor() {
             </label>
           ))}
         </fieldset>
+        <fieldset className="field panels">
+          <legend>主題色</legend>
+          {ACCENTS.map((a) => (
+            <label key={a.id} className="radio">
+              <input type="radio" name="accent" checked={accent === a.id} onChange={() => setAccent(a.id)} />
+              <span className="swatch" style={{ background: a.color }} aria-hidden />
+              {a.label}
+            </label>
+          ))}
+        </fieldset>
+        {panel === "370" && (
+          <fieldset className="field tplset">
+            <legend>版型</legend>
+            <div className="templates">
+              {TEMPLATES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`tpl${style === t.id ? " on" : ""}`}
+                  aria-pressed={style === t.id}
+                  onClick={() => setStyle(t.id)}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/api/preview?${base}&style=${t.id}`} alt="" loading="lazy" />
+                  <span>{t.label}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
         {FIELDS.map((f) => (
           <label key={f.key} className="field">
             {f.label}
             <input
+              type={f.type ?? "text"}
               value={card[f.key]}
               maxLength={LIMITS[f.key]}
               onChange={(e) => setCard({ ...card, [f.key]: e.target.value })}
@@ -97,11 +149,11 @@ export default function Editor() {
           ref={imgRef}
           src={src}
           alt="名片預覽"
-          style={{ aspectRatio: `${PANELS[panel].w} / ${PANELS[panel].h}` }}
+          style={{ aspectRatio: `${w} / ${h}` }}
           onLoad={() => setLoading(false)}
         />
         <p className="note">
-          {loading ? "產生預覽中…" : `${PANELS[panel].w} × ${PANELS[panel].h}，六色電子紙`}
+          {loading ? "產生預覽中…" : `${w} × ${h}，六色電子紙`}
           {panel === "370" && !loading ? "（顏色暫用 1.54 吋色卡，實測後再校正）" : ""}
         </p>
       </div>
