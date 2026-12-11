@@ -1,20 +1,31 @@
-import { createHash } from "node:crypto";
+import { checkBearer } from "@/lib/auth";
 import { DEMO_CARD } from "@/lib/card";
-import { convert } from "@/lib/epd";
+import { convert, FRAME_BYTES } from "@/lib/epd";
 import { renderCard } from "@/lib/render";
+import { frameEtag, isDeviceId, loadFrame, storeReady } from "@/lib/store";
 
 // 裝置下載畫面：GET /api/epd/<裝置序號>
-//   回傳 28,800 bytes 面板資料；ETag 讓裝置判斷內容有沒有變，沒變就不用刷新（省電）
-//   目前只有示範裝置 demo；之後改成查資料庫（裝置序號＋裝置金鑰 Bearer 驗證，見 docs/規劃.md）
+//   Authorization: Bearer <EPD_DEVICE_KEY>（demo 不用）
+//   If-None-Match: <上次的 ETag> → 內容沒變回 304，裝置不用刷新（省電）
+//   回傳 28,800 bytes 面板資料
 export const runtime = "nodejs";
 
 export async function GET(req: Request, ctx: { params: Promise<{ device: string }> }) {
   const { device } = await ctx.params;
-  if (device !== "demo") {
-    return new Response("找不到這個裝置", { status: 404 });
+
+  let frame: Uint8Array | null;
+  if (device === "demo") {
+    frame = (await convert(await renderCard(DEMO_CARD))).frame;
+  } else {
+    if (!checkBearer(req, "EPD_DEVICE_KEY")) return new Response("unauthorized", { status: 401 });
+    if (!isDeviceId(device)) return new Response("bad device id", { status: 400 });
+    if (!storeReady()) return new Response("storage not configured", { status: 503 });
+    frame = await loadFrame(device);
+    if (!frame) return new Response("找不到這個裝置的名片，請先在網站發布", { status: 404 });
+    if (frame.length !== FRAME_BYTES) return new Response("corrupt frame", { status: 500 });
   }
-  const { frame } = await convert(await renderCard(DEMO_CARD));
-  const etag = `"${createHash("sha256").update(frame).digest("hex").slice(0, 16)}"`;
+
+  const etag = frameEtag(frame);
   if (req.headers.get("if-none-match") === etag) {
     return new Response(null, { status: 304, headers: { ETag: etag } });
   }

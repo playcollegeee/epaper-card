@@ -15,6 +15,27 @@ export default function Editor() {
   const [query, setQuery] = useState(() => new URLSearchParams(DEMO_CARD).toString());
   const [loading, setLoading] = useState(true);
   const imgRef = useRef<HTMLImageElement>(null);
+  const [device, setDevice] = useState("");
+  const [adminKey, setAdminKey] = useState("");
+  const [msg, setMsg] = useState("");
+
+  // 只在瀏覽器讀取上次填的裝置序號（伺服器端沒有 localStorage）
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDevice(localStorage.getItem("epd.device") ?? "");
+  }, []);
+
+  async function publish() {
+    localStorage.setItem("epd.device", device);
+    setMsg("發布中…");
+    const res = await fetch(`/api/cards/${encodeURIComponent(device)}`, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${adminKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify(card),
+    });
+    const j = await res.json().catch(() => ({}));
+    setMsg(res.ok ? "已發布。按一下名片上的按鍵就會更新（約 30 秒）。" : `發布失敗：${j.error ?? res.status}`);
+  }
 
   // 停手 0.5 秒才重新產生預覽，避免每打一個字就請伺服器畫一次
   useEffect(() => {
@@ -40,6 +61,21 @@ export default function Editor() {
             <small>{f.hint}</small>
           </label>
         ))}
+        <label className="field">
+          裝置序號
+          <input value={device} placeholder="例：card-001" onChange={(e) => setDevice(e.target.value)} />
+        </label>
+        <label className="field">
+          管理金鑰
+          <input type="password" value={adminKey} onChange={(e) => setAdminKey(e.target.value)} />
+          <small>帳號系統完成前的暫時做法</small>
+        </label>
+        <p>
+          <button type="button" className="btn" disabled={!device || !adminKey} onClick={publish}>
+            發布到名片
+          </button>
+        </p>
+        {msg && <p className="note">{msg}</p>}
         <a className="btn ghost" href={`/api/preview?${query}&format=bin`}>
           下載面板檔（.bin，開發測試用）
         </a>
