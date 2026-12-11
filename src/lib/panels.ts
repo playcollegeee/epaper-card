@@ -25,17 +25,27 @@ export const isFrameSize = (n: number) => Object.values(PANELS).some((p) => p.by
 
 // 名片版型（3.7 吋用；1.54 吋只有一種）
 // 橫式版型先畫成 720×480，再轉 90 度塞進直式面板
-export type TemplateId = "p-minimal" | "p-header" | "p-center" | "l-classic" | "l-stripe" | "l-bold";
+export type TemplateId =
+  | "p-minimal"
+  | "p-block"
+  | "p-center"
+  | "p-geo"
+  | "l-split"
+  | "l-editorial"
+  | "l-dark"
+  | "l-band";
 
 export type Template = { id: TemplateId; label: string; landscape: boolean };
 
 export const TEMPLATES: Template[] = [
   { id: "p-minimal", label: "直式・極簡", landscape: false },
-  { id: "p-header", label: "直式・色塊標頭", landscape: false },
-  { id: "p-center", label: "直式・置中經典", landscape: false },
-  { id: "l-classic", label: "橫式・左右經典", landscape: true },
-  { id: "l-stripe", label: "橫式・側邊色條", landscape: true },
-  { id: "l-bold", label: "橫式・大字黑底", landscape: true },
+  { id: "p-block", label: "直式・大色塊", landscape: false },
+  { id: "p-center", label: "直式・經典置中", landscape: false },
+  { id: "p-geo", label: "直式・幾何", landscape: false },
+  { id: "l-split", label: "橫式・左右分欄", landscape: true },
+  { id: "l-editorial", label: "橫式・雜誌大字", landscape: true },
+  { id: "l-dark", label: "橫式・黑底", landscape: true },
+  { id: "l-band", label: "橫式・色帶", landscape: true },
 ];
 
 export const DEFAULT_TEMPLATE: TemplateId = "p-minimal";
@@ -44,3 +54,20 @@ export const toTemplateId = (v: string | null | undefined): TemplateId =>
   TEMPLATES.find((t) => t.id === v)?.id ?? DEFAULT_TEMPLATE;
 
 export const isLandscape = (id: TemplateId) => TEMPLATES.find((t) => t.id === id)?.landscape ?? false;
+
+// 主題色：只用面板純色，大色塊和粗線條才不會變成棋盤格混色
+// 值是實測色卡校正後的 RGB，轉檔時會對到單一色碼
+export type AccentId = "blue" | "red" | "green" | "yellow" | "black";
+
+export const ACCENTS: { id: AccentId; label: string; color: string }[] = [
+  { id: "blue", label: "藍", color: "#3A6DDE" },
+  { id: "red", label: "紅", color: "#BF2E23" },
+  { id: "green", label: "綠", color: "#689289" },
+  { id: "yellow", label: "黃", color: "#FFFF38" },
+  { id: "black", label: "黑", color: "#000000" },
+];
+
+export const DEFAULT_ACCENT: AccentId = "blue";
+
+export const toAccentId = (v: string | null | undefined): AccentId =>
+  ACCENTS.find((a) => a.id === v)?.id ?? DEFAULT_ACCENT;

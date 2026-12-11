@@ -1,6 +1,6 @@
 import { checkBearer } from "@/lib/auth";
 import { DEMO_CARD } from "@/lib/card";
-import { isFrameSize, toPanelId, toTemplateId } from "@/lib/epd";
+import { isFrameSize, toAccentId, toPanelId, toTemplateId } from "@/lib/epd";
 import { makeCard } from "@/lib/make";
 import { frameEtag, isDeviceId, loadFrame, storeReady } from "@/lib/store";
 
@@ -17,7 +17,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ device: string 
   let frame: Uint8Array | null;
   if (device === "demo") {
     const q = new URL(req.url).searchParams;
-    frame = (await makeCard(DEMO_CARD, toPanelId(q.get("panel")), toTemplateId(q.get("style")))).frame;
+    frame = (await makeCard(DEMO_CARD, toPanelId(q.get("panel")), toTemplateId(q.get("style")), toAccentId(q.get("accent")))).frame;
   } else {
     if (!checkBearer(req, "EPD_DEVICE_KEY")) return new Response("unauthorized", { status: 401 });
     if (!isDeviceId(device)) return new Response("bad device id", { status: 400 });
