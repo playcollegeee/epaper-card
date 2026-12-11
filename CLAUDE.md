@@ -12,7 +12,7 @@
 ## 技術
 - Next.js 16（App Router）＋ TypeScript，純 CSS，沒有 Tailwind；動畫尊重 prefers-reduced-motion
 - 畫面由伺服器產生：`src/lib/render.tsx`（next/og 排版、Google Fonts 子集中文字型、QR 每格整數像素純黑白）→ `src/lib/epd.ts`（18 色實測調色盤、最接近色、4bpp 打包，高半字節＝偶數 x）
-- 版型（`src/lib/panels.ts` TEMPLATES）：通用商品版，不放玩學院元素。3.7 吋 8 種（直式 p-*、橫式 l-*），主題色 ACCENTS 5 種（只用面板純色）；橫式先畫 720×480 再順時針轉 90 度（方向待實機確認）
+- 版型（`src/lib/panels.ts` TEMPLATES）：通用商品版，不放玩學院元素。3.7 吋 12 種（直式 p-*、橫式 l-*，參考 Vistaprint 名片趨勢與 PRO360 範例），主題色 ACCENTS 5 種（只用面板純色）；橫式先畫 720×480 再順時針轉 90 度（方向待實機確認）
 - 名片欄位：姓名、職稱、公司、電話、Email、QR 連結（LINE ID 或任何網址）；示範資料是虛構人物
 - 面板（`src/lib/panels.ts`）：預設 3.7 吋 480×720 直式，一張 172,800 bytes，伺服器先轉 180 度，裝置照順序邊下載邊送面板；另支援 1.54 吋 240×240（28,800 bytes）。色碼 0 黑 1 白 2 黃 3 紅 5 藍 6 綠；調色盤與 `D:\dev\epaper\epd154_colortest\epd154_palette.py` 同步，改一邊要改另一邊。3.7 吋還沒拍色卡，暫用 1.54 吋調色盤
 - 裝置 API `GET /api/epd/<序號>`：回 ETag，裝置帶 If-None-Match，沒變回 304（裝置就不刷新、省電）

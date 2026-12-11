@@ -30,10 +30,14 @@ export type TemplateId =
   | "p-block"
   | "p-center"
   | "p-geo"
+  | "p-vertical"
+  | "p-monogram"
   | "l-split"
   | "l-editorial"
   | "l-dark"
-  | "l-band";
+  | "l-band"
+  | "l-blueprint"
+  | "l-pattern";
 
 export type Template = { id: TemplateId; label: string; landscape: boolean };
 
@@ -42,10 +46,14 @@ export const TEMPLATES: Template[] = [
   { id: "p-block", label: "直式・大色塊", landscape: false },
   { id: "p-center", label: "直式・經典置中", landscape: false },
   { id: "p-geo", label: "直式・幾何", landscape: false },
+  { id: "p-vertical", label: "直式・直書", landscape: false },
+  { id: "p-monogram", label: "直式・字首徽章", landscape: false },
   { id: "l-split", label: "橫式・左右分欄", landscape: true },
   { id: "l-editorial", label: "橫式・雜誌大字", landscape: true },
   { id: "l-dark", label: "橫式・黑底", landscape: true },
   { id: "l-band", label: "橫式・色帶", landscape: true },
+  { id: "l-blueprint", label: "橫式・藍圖", landscape: true },
+  { id: "l-pattern", label: "橫式・圖紋", landscape: true },
 ];
 
 export const DEFAULT_TEMPLATE: TemplateId = "p-minimal";
