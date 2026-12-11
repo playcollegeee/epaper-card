@@ -1,36 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 電子紙名片（epaper-card）
 
-## Getting Started
+六色電子紙名片的雲端服務：使用者在網頁編輯名片，裝置按鍵後連 Wi-Fi 下載畫面、刷新、睡覺。
 
-First, run the development server:
+- 網址：https://card.playcollegeee.com（編輯頁 `/editor`）
+- 技術：Next.js（App Router）＋ Vercel ＋ Supabase Storage
+- 面板：1.54 吋 240×240 六色（IST7513），一張圖 28,800 bytes
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## 運作方式
+
+1. `/editor` 在瀏覽器排版 240×240（中文字、照片、QR code），用 18 色實測調色盤轉色。
+   - 照片：Floyd–Steinberg 誤差擴散
+   - 文字、QR code：不抖色，直接取最近色，邊緣才銳利
+2. 按「發布」→ `PUT /api/cards/<deviceId>` 存到 Supabase Storage。
+3. 裝置 `GET /api/epd/<deviceId>` 下載，帶 `If-None-Match` 時畫面沒變會回 304，裝置可直接睡覺。
+
+轉色程式 `src/lib/epd/palette.ts` 移植自 `epd154_palette.py`，同一張圖輸出逐 byte 相同。
+
+## 裝置 API
+
+```
+GET /api/epd/<deviceId>
+Authorization: Bearer <EPD_DEVICE_KEY>
+If-None-Match: <上次的 ETag>      （選填）
+
+200  application/octet-stream，28,800 bytes，ETag 標頭
+304  畫面沒變
+401  金鑰錯誤   404  還沒發布過   503  儲存空間未設定
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+資料格式：每列 240 像素，兩像素一個 byte（左像素在高 4 bits），色碼 0 黑、1 白、2 黃、3 紅、5 藍、6 綠，第 0 列在最上面，不翻轉。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 環境變數
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+見 `.env.example`。所有金鑰只放在 Vercel，不要提交到程式庫。
 
-## Learn More
+## 待辦
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- 帳號系統（Supabase Auth），取代暫時的管理金鑰
+- 每台裝置各自的金鑰與序號綁定
+- 3.7 吋 480×720 版本
