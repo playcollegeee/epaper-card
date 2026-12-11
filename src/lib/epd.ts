@@ -1,0 +1,94 @@
+// 1.54 吋六色電子紙（240×240，IST7513）轉檔：選色、打包成 28,800 bytes
+// 調色盤與演算法移植自 D:\dev\epaper\epd154_colortest\epd154_palette.py（實機色卡實測值）
+
+import sharp from "sharp";
+
+export const W = 240;
+export const H = 240;
+export const FRAME_BYTES = (W * H) / 2;
+
+// 色碼：0 黑 1 白 2 黃 3 紅 5 藍 6 綠；兩碼不同＝2×2 棋盤格混色
+// 數值是照片量測值（白平衡前），下方以白色為基準校正到 0..255
+const MEASURED: [number, number, [number, number, number]][] = [
+  [0, 0, [10, 12, 29]], // 黑
+  [1, 1, [140, 140, 140]], // 白
+  [2, 2, [164, 147, 31]], // 黃
+  [3, 3, [105, 25, 19]], // 紅
+  [5, 5, [32, 60, 122]], // 藍
+  [6, 6, [57, 80, 75]], // 綠
+  [0, 1, [72, 77, 93]], // 灰
+  [3, 2, [144, 109, 43]], // 橘（也是品牌暖黃的替代色）
+  [5, 6, [53, 75, 98]], // 青
+  [3, 1, [119, 88, 86]], // 粉紅
+  [5, 1, [84, 99, 140]], // 淺藍
+  [2, 6, [140, 135, 53]], // 黃綠
+  [3, 5, [67, 50, 73]], // 紫
+  [0, 3, [64, 22, 26]], // 酒紅
+  [6, 1, [116, 120, 106]], // 淺綠
+  [2, 1, [162, 151, 96]], // 淺黃
+  [0, 5, [38, 45, 81]], // 深藍
+  [2, 5, [118, 121, 102]], // 灰綠
+];
+
+const PALETTE = MEASURED.map(([a, b, rgb]) => ({
+  pair: [a, b] as const,
+  rgb: rgb.map((v) => Math.min(255, (v * 255) / 140)) as [number, number, number],
+}));
+
+// 加權距離（gamma 空間），權重同 Python 版
+const WEIGHT = [0.9, 1.77, 0.33];
+
+function nearestIndex(r: number, g: number, b: number): number {
+  let best = 0;
+  let bestD = Infinity;
+  for (let i = 0; i < PALETTE.length; i++) {
+    const p = PALETTE[i].rgb;
+    const d =
+      WEIGHT[0] * (p[0] - r) ** 2 + WEIGHT[1] * (p[1] - g) ** 2 + WEIGHT[2] * (p[2] - b) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  }
+  return best;
+}
+
+export type Converted = {
+  frame: Buffer; // 28,800 bytes，給裝置
+  preview: Buffer; // 模擬面板顏色的 PNG（放大 2 倍）
+};
+
+/**
+ * 把任意圖片轉成面板格式。名片以文字和色塊為主，用「最接近色」不抖動，字比較乾淨。
+ * 每像素 4 bit，行優先，高半字節 = 偶數 x。
+ */
+export async function convert(input: Buffer): Promise<Converted> {
+  const { data } = await sharp(input)
+    .flatten({ background: "#ffffff" })
+    .resize(W, H, { fit: "cover" })
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+
+  const frame = Buffer.alloc(FRAME_BYTES);
+  const shown = Buffer.alloc(W * H * 3);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const o = (y * W + x) * 3;
+      const i = nearestIndex(data[o], data[o + 1], data[o + 2]);
+      const code = PALETTE[i].pair[(x + y) & 1];
+      const byte = y * (W / 2) + (x >> 1);
+      frame[byte] |= (x & 1) === 0 ? code << 4 : code;
+      const c = PALETTE[i].rgb;
+      shown[o] = c[0];
+      shown[o + 1] = c[1];
+      shown[o + 2] = c[2];
+    }
+  }
+
+  const preview = await sharp(shown, { raw: { width: W, height: H, channels: 3 } })
+    .resize(W * 2, H * 2, { kernel: "nearest" })
+    .png()
+    .toBuffer();
+  return { frame, preview };
+}
