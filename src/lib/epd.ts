@@ -62,10 +62,16 @@ export type Converted = {
  * 把任意圖片轉成指定面板的格式。名片以文字和色塊為主，用「最接近色」不抖動，字比較乾淨。
  * 每像素 4 bit，行優先，高半字節 = 偶數 x。
  */
-export async function convert(input: Buffer, panelId: PanelId = DEFAULT_PANEL): Promise<Converted> {
+export async function convert(
+  input: Buffer,
+  panelId: PanelId = DEFAULT_PANEL,
+  landscape = false,
+): Promise<Converted> {
   const { w: W, h: H, rotate180, bytes } = PANELS[panelId];
+  // 橫式版型：版面是 720×480，順時針轉 90 度塞進直式面板（拿名片時往左轉就是正的；方向待實機確認）
   const { data } = await sharp(input)
     .flatten({ background: "#ffffff" })
+    .rotate(landscape ? 90 : 0)
     .resize(W, H, { fit: "cover" })
     .removeAlpha()
     .raw()
@@ -92,9 +98,11 @@ export async function convert(input: Buffer, panelId: PanelId = DEFAULT_PANEL): 
 
   // 預覽圖是正著看的樣子（不轉）；小面板放大 2 倍
   const scale = W < 400 ? 2 : 1;
-  const preview = await sharp(shown, { raw: { width: W, height: H, channels: 3 } })
+  let preview = await sharp(shown, { raw: { width: W, height: H, channels: 3 } })
     .resize(W * scale, H * scale, { kernel: "nearest" })
     .png()
     .toBuffer();
+  // 預覽轉回橫的給人看（sharp 一條流程裡旋轉會先於縮放，所以分兩步）
+  if (landscape) preview = await sharp(preview).rotate(270).png().toBuffer();
   return { frame, preview };
 }

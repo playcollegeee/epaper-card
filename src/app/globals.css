@@ -42,3 +42,11 @@ a { color: var(--blue); }
 .radio { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .note { color: var(--muted); font-size: .9rem; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+.tplset { border: 0; padding: 0; margin: 0 0 14px; }
+.tplset legend { padding: 0; margin-bottom: 6px; }
+.templates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.tpl { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; padding: 8px; background: #fff; border: 2px solid var(--line); border-radius: 10px; cursor: pointer; font: inherit; font-size: 0.85rem; color: inherit; min-height: 150px; }
+.tpl img { max-width: 100%; max-height: 110px; object-fit: contain; image-rendering: auto; }
+.tpl.on { border-color: #000; box-shadow: 0 0 0 2px #000 inset; }
+.tpl:focus-visible { outline: 3px solid #3A6DDE; outline-offset: 2px; }

@@ -22,3 +22,25 @@ export const toPanelId = (v: string | null | undefined): PanelId => (v === "154"
 
 /** 存檔大小對得上任一種面板才算正常 */
 export const isFrameSize = (n: number) => Object.values(PANELS).some((p) => p.bytes === n);
+
+// 名片版型（3.7 吋用；1.54 吋只有一種）
+// 橫式版型先畫成 720×480，再轉 90 度塞進直式面板
+export type TemplateId = "p-minimal" | "p-header" | "p-center" | "l-classic" | "l-stripe" | "l-bold";
+
+export type Template = { id: TemplateId; label: string; landscape: boolean };
+
+export const TEMPLATES: Template[] = [
+  { id: "p-minimal", label: "直式・極簡", landscape: false },
+  { id: "p-header", label: "直式・色塊標頭", landscape: false },
+  { id: "p-center", label: "直式・置中經典", landscape: false },
+  { id: "l-classic", label: "橫式・左右經典", landscape: true },
+  { id: "l-stripe", label: "橫式・側邊色條", landscape: true },
+  { id: "l-bold", label: "橫式・大字黑底", landscape: true },
+];
+
+export const DEFAULT_TEMPLATE: TemplateId = "p-minimal";
+
+export const toTemplateId = (v: string | null | undefined): TemplateId =>
+  TEMPLATES.find((t) => t.id === v)?.id ?? DEFAULT_TEMPLATE;
+
+export const isLandscape = (id: TemplateId) => TEMPLATES.find((t) => t.id === id)?.landscape ?? false;
