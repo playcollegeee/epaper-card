@@ -73,27 +73,33 @@ export default function Editor() {
   return (
     <div className="editor">
       <form onSubmit={(e) => e.preventDefault()}>
-        <fieldset className="field panels">
+        <fieldset className="group">
           <legend>名片尺寸</legend>
-          {(Object.keys(PANELS) as PanelId[]).map((id) => (
-            <label key={id} className="radio">
-              <input type="radio" name="panel" checked={panel === id} onChange={() => setPanel(id)} />
-              {PANELS[id].label}
-            </label>
-          ))}
+          <div className="chips">
+            {(Object.keys(PANELS) as PanelId[]).map((id) => (
+              <label key={id} className="chip">
+                <input type="radio" name="panel" checked={panel === id} onChange={() => setPanel(id)} />
+                <span>{PANELS[id].label}</span>
+              </label>
+            ))}
+          </div>
         </fieldset>
-        <fieldset className="field panels">
+        <fieldset className="group">
           <legend>主題色</legend>
-          {ACCENTS.map((a) => (
-            <label key={a.id} className="radio">
-              <input type="radio" name="accent" checked={accent === a.id} onChange={() => setAccent(a.id)} />
-              <span className="swatch" style={{ background: a.color }} aria-hidden />
-              {a.label}
-            </label>
-          ))}
+          <div className="chips">
+            {ACCENTS.map((a) => (
+              <label key={a.id} className="chip">
+                <input type="radio" name="accent" checked={accent === a.id} onChange={() => setAccent(a.id)} />
+                <span>
+                  <i className="swatch" style={{ background: a.color }} aria-hidden />
+                  {a.label}
+                </span>
+              </label>
+            ))}
+          </div>
         </fieldset>
         {panel === "370" && (
-          <fieldset className="field tplset">
+          <fieldset className="group">
             <legend>版型</legend>
             <div className="templates">
               {TEMPLATES.map((t) => (
@@ -112,50 +118,62 @@ export default function Editor() {
             </div>
           </fieldset>
         )}
-        {FIELDS.map((f) => (
-          <label key={f.key} className="field">
-            {f.label}
-            <input
-              type={f.type ?? "text"}
-              value={card[f.key]}
-              maxLength={LIMITS[f.key]}
-              onChange={(e) => setCard({ ...card, [f.key]: e.target.value })}
-            />
-            <small>{f.hint}</small>
-          </label>
-        ))}
-        <label className="field">
-          裝置序號
-          <input value={device} placeholder="例：card-001" onChange={(e) => setDevice(e.target.value)} />
-        </label>
-        <label className="field">
-          管理金鑰
-          <input type="password" value={adminKey} onChange={(e) => setAdminKey(e.target.value)} />
-          <small>帳號系統完成前的暫時做法</small>
-        </label>
-        <p>
-          <button type="button" className="btn" disabled={!device || !adminKey} onClick={publish}>
-            發布到名片
-          </button>
-        </p>
-        {msg && <p className="note">{msg}</p>}
-        <a className="btn ghost" href={`/api/preview?${query}&format=bin`}>
-          下載面板檔（.bin，開發測試用）
-        </a>
+        <fieldset className="group">
+          <legend>名片內容</legend>
+          <div className="fields">
+            {FIELDS.map((f) => (
+              <label key={f.key} className={`field${f.key === "line" ? " wide" : ""}`}>
+                {f.label}
+                <input
+                  type={f.type ?? "text"}
+                  value={card[f.key]}
+                  maxLength={LIMITS[f.key]}
+                  onChange={(e) => setCard({ ...card, [f.key]: e.target.value })}
+                />
+                <small>{f.hint}</small>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <details className="devtools">
+          <summary>發布到名片（測試版）</summary>
+          <div className="fields">
+            <label className="field">
+              裝置序號
+              <input value={device} placeholder="例：card-001" onChange={(e) => setDevice(e.target.value)} />
+            </label>
+            <label className="field">
+              管理金鑰
+              <input type="password" value={adminKey} onChange={(e) => setAdminKey(e.target.value)} />
+              <small>帳號系統完成前的暫時做法</small>
+            </label>
+          </div>
+          <div className="cta">
+            <button type="button" className="btn" disabled={!device || !adminKey} onClick={publish}>
+              發布到名片
+            </button>
+            <a className="btn ghost" href={`/api/preview?${query}&format=bin`}>
+              下載面板檔（.bin）
+            </a>
+          </div>
+          {msg && (
+            <p className="msg" role="status">
+              {msg}
+            </p>
+          )}
+        </details>
       </form>
       <div className="preview">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          ref={imgRef}
-          src={src}
-          alt="名片預覽"
-          style={{ aspectRatio: `${w} / ${h}` }}
-          onLoad={() => setLoading(false)}
-        />
-        <p className="note">
+        <div className="device">
+          <div className="screen" style={{ aspectRatio: `${w} / ${h}` }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img ref={imgRef} src={src} alt="名片預覽" onLoad={() => setLoading(false)} />
+          </div>
+        </div>
+        <p className="hand-note" aria-live="polite">
           {loading ? "產生預覽中…" : `${w} × ${h}，六色電子紙`}
-          {panel === "370" && !loading ? "（顏色暫用 1.54 吋色卡，實測後再校正）" : ""}
         </p>
+        {panel === "370" && <p className="tiny">3.7 吋顏色暫用 1.54 吋色卡模擬，實測後再校正。</p>}
       </div>
     </div>
   );
