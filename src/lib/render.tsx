@@ -1,7 +1,7 @@
 // 名片排版：用 next/og 把版面畫成 PNG，再交給 epd.ts 轉成面板格式
 //   1.54 吋（240×240）：一種版型
-//   3.7 吋：12 種版型（直式 480×720、橫式 720×480 各六種），可選主題色
-// 參考 Vistaprint 2026 名片趨勢與 PRO360 名片範例，挑電子紙做得到的：細線留白、直書、字首徽章、藍圖格線、重複圖紋、撞色
+//   3.7 吋：14 種版型（直式 480×720、橫式 720×480 各七種），可選主題色
+// 參考 Vistaprint 2026 名片趨勢與 PRO360 名片範例，挑電子紙做得到的：細線留白、直書、字首徽章、藍圖格線、重複圖紋、撞色、魔法陣
 // 設計原則：通用、任何行業都能用；大色塊和粗線只用面板純色（ACCENTS），小字一律黑或白
 
 import { ImageResponse } from "next/og";
@@ -527,6 +527,162 @@ function lPattern(p: Parts) {
   );
 }
 
+
+// ── 魔法陣：QR 放正中央，外圍是同心圓、八芒星、自創符文環與刻度（線條至少 3 像素，電子紙才看得清楚）──
+
+/** 自創符文（不是任何真實文字）：在 16×22 的格子裡用幾筆直線、圓、三角組成 */
+const RUNES = [
+  "M8 1V21M2 7L14 7M2 15L14 15",
+  "M2 1L14 21M14 1L8 11",
+  "M8 1L2 21M8 1L14 21M4 14H12",
+  "M2 1V21M2 11L14 1M2 11L14 21",
+  "M8 11m-6 0a6 6 0 1 0 12 0a6 6 0 1 0 -12 0M8 1V5M8 17V21",
+  "M2 21V1L14 11L2 21",
+  "M14 1H2V11H14V21H2",
+  "M8 1V21M8 6L2 1M8 6L14 1M8 16L2 21M8 16L14 21",
+  "M2 1L14 1L8 21Z",
+  "M2 11H14M8 1V21M2 1L14 21",
+  "M2 21L8 1L14 21M8 13V21",
+  "M2 1V21H14M8 7V15",
+];
+
+function magicCircleSvg(size: number, line: string, qrHole: number): string {
+  const c = size / 2;
+  const rOuter = c - 4;
+  const rTick = rOuter - 14;
+  const rRuneOut = rTick - 6;
+  const rRuneIn = rRuneOut - 40;
+  const rStar = rRuneIn - 4;
+  const rInner = Math.ceil((qrHole / 2) * Math.SQRT2) + 6;
+  const pt = (r: number, deg: number) => {
+    const a = ((deg - 90) * Math.PI) / 180;
+    return `${(c + r * Math.cos(a)).toFixed(1)} ${(c + r * Math.sin(a)).toFixed(1)}`;
+  };
+  let g = "";
+  // 同心圓
+  for (const [r, w] of [
+    [rOuter, 4],
+    [rTick, 3],
+    [rRuneOut, 4],
+    [rRuneIn, 4],
+    [rInner, 4],
+  ] as const)
+    g += `<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke-width="${w}"/>`;
+  // 外圈刻度：每 5 度一刻，每 45 度一個實心點
+  for (let d = 0; d < 360; d += 5) {
+    if (d % 45 === 0) {
+      const [x, y] = pt((rOuter + rTick) / 2, d).split(" ");
+      g += `<circle cx="${x}" cy="${y}" r="5" fill="${line}" stroke="none"/>`;
+    } else {
+      g += `<path d="M${pt(rOuter, d)}L${pt(d % 15 === 0 ? rTick : rOuter - 7, d)}" stroke-width="3"/>`;
+    }
+  }
+  // 符文環：符文沿圓周排列、朝外
+  const n = 24;
+  const runeR = (rRuneOut + rRuneIn) / 2;
+  for (let i = 0; i < n; i++) {
+    const d = (360 / n) * i + 360 / n / 2;
+    const [x, y] = pt(runeR, d).split(" ");
+    g += `<g transform="translate(${x} ${y}) rotate(${d}) translate(-8 -11)"><path d="${RUNES[i % RUNES.length]}" fill="none" stroke-width="3"/></g>`;
+  }
+  // 八芒星（兩個正方形疊 45 度），頂點碰到符文環內圈
+  for (const off of [0, 45]) {
+    g += `<path d="M${[0, 90, 180, 270].map((d) => pt(rStar, d + off)).join("L")}Z" fill="none" stroke-width="4"/>`;
+  }
+  // 八個頂點上的小圓
+  for (let d = 0; d < 360; d += 45) {
+    const [x, y] = pt(rStar - 2, d).split(" ");
+    g += `<circle cx="${x}" cy="${y}" r="9" fill="none" stroke-width="3"/>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><g stroke="${line}" stroke-linecap="round" stroke-linejoin="round">${g}</g></svg>`;
+}
+
+/** 魔法陣＋中央 QR（QR 底下墊白色圓角方塊，留安靜區，掃描才穩） */
+function magicCircle(p: Parts, size: number, line: string, bg: string) {
+  const qrPx = Math.round(size * 0.42);
+  const hole = qrPx + 12;
+  const svg = magicCircleSvg(size, line, hole);
+  return (
+    <div style={{ display: "flex", position: "relative", width: size, height: size }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`}
+        width={size}
+        height={size}
+        alt=""
+        style={{ position: "absolute", left: 0, top: 0 }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 0,
+          width: size,
+          height: size,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <div style={{ display: "flex", background: "#ffffff", padding: 6, borderRadius: 6, border: `4px solid ${bg === "#ffffff" ? line : "#ffffff"}` }}>
+          {qrImg(p.qrUrl, qrPx)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 魔法陣配色：主題色當底、白線（像藍圖）；黃色底太亮，改成黑線 */
+function magicColors(t: Theme) {
+  const yellow = t.accent === "#FFFF38";
+  return { bg: t.accent, line: yellow ? "#000000" : "#ffffff", text: yellow ? "#000000" : "#ffffff" };
+}
+
+const scanHint = (p: Parts) => (p.kind === "LINE" ? "掃描加 LINE" : p.kind === "網站" ? "掃描開啟網站" : "");
+
+/** 直式・魔法陣：上方大魔法陣、QR 在陣心，下方只放姓名、職稱、公司（重點是掃 QR） */
+function pMagic(p: Parts) {
+  const { card } = p;
+  const m = magicColors(p.t);
+  return (
+    <div style={page(480, 720, { background: m.bg, color: m.text, flexDirection: "column", alignItems: "center" })}>
+      <div style={{ display: "flex", marginTop: 22 }}>{magicCircle(p, 440, m.line, m.bg)}</div>
+      <div style={{ display: "flex", fontSize: 18, letterSpacing: 6, marginTop: 6 }}>{scanHint(p)}</div>
+      <div style={{ display: "flex", width: 360, height: 3, background: m.line, marginTop: 12 }} />
+      <div style={{ display: "flex", fontSize: fitSize(card.name, 400, 64, 8), fontWeight: 700, letterSpacing: 8, marginTop: 14 }}>
+        {card.name}
+      </div>
+      <div style={{ display: "flex", fontSize: 24, marginTop: 6 }}>{card.title}</div>
+      <div style={{ display: "flex", fontSize: 20, marginTop: 6, letterSpacing: 2 }}>{card.org}</div>
+    </div>
+  );
+}
+
+/** 橫式・魔法陣：右側大魔法陣、QR 在陣心，左側只放公司、姓名、職稱（重點是掃 QR） */
+function lMagic(p: Parts) {
+  const { card } = p;
+  const m = magicColors(p.t);
+  return (
+    <div style={page(720, 480, { background: m.bg, color: m.text })}>
+      <div style={{ display: "flex", flexDirection: "column", width: 270, padding: "40px 0 34px 34px" }}>
+        <div style={{ fontSize: 17, letterSpacing: 3 }}>{card.org}</div>
+        <div style={{ display: "flex", width: 60, height: 4, background: m.line, marginTop: 14 }} />
+        <div style={{ fontSize: fitSize(card.name, 230, 64, 4), fontWeight: 700, letterSpacing: 4, marginTop: 18 }}>
+          {card.name}
+        </div>
+        <div style={{ fontSize: 22, marginTop: 6 }}>{card.title}</div>
+        <div style={{ display: "flex", flex: 1 }} />
+        <div style={{ display: "flex", fontSize: 17, letterSpacing: 3, fontWeight: 700 }}>
+          {scanHint(p) ? `${scanHint(p)} →` : ""}
+        </div>
+      </div>
+      <div style={{ display: "flex", flex: 1, alignItems: "center", justifyContent: "center" }}>
+        {magicCircle(p, 440, m.line, m.bg)}
+      </div>
+    </div>
+  );
+}
+
 const LAYOUTS: Record<TemplateId, (p: Parts) => ReactElement> = {
   "p-minimal": pMinimal,
   "p-block": pBlock,
@@ -540,6 +696,8 @@ const LAYOUTS: Record<TemplateId, (p: Parts) => ReactElement> = {
   "p-monogram": pMonogram,
   "l-blueprint": lBlueprint,
   "l-pattern": lPattern,
+  "p-magic": pMagic,
+  "l-magic": lMagic,
 };
 
 export async function renderCard(
@@ -550,7 +708,7 @@ export async function renderCard(
 ): Promise<Buffer> {
   const label = lineLabel(card.line, 22);
   const parts: Parts = { card, t: theme(accent), label, kind: qrKind(card.line), qrUrl: lineUrl(card.line) };
-  const allText = `${card.name}${card.title}${card.org}${card.phone}${card.email}${label}LINE網站…`;
+  const allText = `${card.name}${card.title}${card.org}${card.phone}${card.email}${label}LINE網站…掃描加開啟→｜`;
   const [regular, bold] = await Promise.all([loadFont(allText, 400), loadFont(allText, 700)]);
 
   let w = PANELS[panelId].w;
