@@ -23,7 +23,7 @@ export const on = (cx: number, cy: number, r: number, deg: number): [string, str
   (cx + r * Math.cos(rad(deg))).toFixed(1),
   (cy + r * Math.sin(rad(deg))).toFixed(1),
 ];
-export const diamond = (x: number, y: number, r: number, fill: string) =>
+const diamond = (x: number, y: number, r: number, fill: string) =>
   `<path d="M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z" fill="${fill}" stroke="none"/>`;
 
 /** 自創符文（不是任何真實文字）：16×22 的格子裡用幾筆直線、圓、三角組成 */

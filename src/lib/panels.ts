@@ -54,16 +54,10 @@ export type MagicTemplateId = "p-magic" | "p-magic-gray" | "l-magic" | "l-magic-
 // 特殊款其他主題：QR 是畫面主角，畫在 special.tsx
 export type SpecialTemplateId =
   | "p-star"
-  | "p-chip"
-  | "p-term"
   | "p-rose"
-  | "p-gear"
-  | "p-tarot"
+  | "p-map"
   | "l-star"
-  | "l-chip"
-  | "l-term"
   | "l-rose"
-  | "l-gear"
   | "l-map";
 
 export type TemplateId = ClassicTemplateId | StudioTemplateId | MagicTemplateId | SpecialTemplateId;
@@ -87,16 +81,10 @@ export const TEMPLATES: Template[] = [
   { id: "l-magic", label: "橫式・魔法陣米色", landscape: true, series: "special" },
   { id: "l-magic-gray", label: "橫式・魔法陣灰色", landscape: true, series: "special" },
   { id: "p-star", label: "直式・星象盤", landscape: false, series: "special" },
-  { id: "p-chip", label: "直式・電路晶片", landscape: false, series: "special" },
-  { id: "p-term", label: "直式・節氣輪", landscape: false, series: "special" },
   { id: "p-rose", label: "直式・玫瑰窗", landscape: false, series: "special" },
-  { id: "p-gear", label: "直式・齒輪", landscape: false, series: "special" },
-  { id: "p-tarot", label: "直式・塔羅牌", landscape: false, series: "special" },
+  { id: "p-map", label: "直式・藏寶圖", landscape: false, series: "special" },
   { id: "l-star", label: "橫式・星象盤", landscape: true, series: "special" },
-  { id: "l-chip", label: "橫式・電路晶片", landscape: true, series: "special" },
-  { id: "l-term", label: "橫式・節氣輪", landscape: true, series: "special" },
   { id: "l-rose", label: "橫式・玫瑰窗", landscape: true, series: "special" },
-  { id: "l-gear", label: "橫式・齒輪", landscape: true, series: "special" },
   { id: "l-map", label: "橫式・藏寶圖", landscape: true, series: "special" },
   { id: "p-minimal", label: "直式・極簡", landscape: false },
   { id: "p-geo", label: "直式・幾何", landscape: false },
