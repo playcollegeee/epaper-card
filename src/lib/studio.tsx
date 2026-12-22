@@ -346,26 +346,6 @@ function tileCard(p: Props) {
   );
 }
 
-function typeCard(p: Props) {
-  const { card } = p;
-  return (
-    <At left={0} top={0} width={720} height={480} fontFamily={SERIF}>
-      <At left={414} top={36} width={266}>
-        <Line text={card.org} max={266} size={22} spacing={0.04} />
-        <At position="relative" width={266} height={2} background={K} marginTop={10} marginBottom={8} />
-        <Line text={card.name} max={266} size={62} spacing={0.08} />
-        <Line text={card.title} max={266} size={25} spacing={0.06} style={{ marginTop: 2 }} />
-      </At>
-      <At left={414} bottom={30} width={266}>
-        <Contacts p={p} max={266} size={19} style={{ marginBottom: 12 }} />
-        <At position="relative" marginLeft={-10}>
-          <Qr card={card} px={126} />
-        </At>
-      </At>
-    </At>
-  );
-}
-
 function decoCard(p: Props) {
   const { card } = p;
   return (
@@ -445,7 +425,6 @@ const LAYOUTS: Record<StudioTemplateId, (p: Props) => ReactElement> = {
   "p-letter": letterCard,
   "l-topo": topoCard,
   "l-tile": tileCard,
-  "l-type": typeCard,
   "l-deco": decoCard,
   "l-ticket": ticketCard,
   "l-sea": seaCard,
@@ -465,8 +444,6 @@ export async function renderStudio(card: CardData, id: StudioTemplateId, accent:
     site: site && qrKind(card.line) === "LINE" ? `LINE ${site}` : site,
   };
 
-  const latin = isAscii(initial(card));
-
   // 英數字型固定取整組，中文字型只取這張名片用到的字；兩邊都去掉重複，方便快取
   const ascii = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join("");
   const text = [...new Set(`${Object.values(card).join("")}${site}職稱電話信箱網站印LINE　…${ascii}`)].sort().join("");
@@ -484,13 +461,6 @@ export async function renderStudio(card: CardData, id: StudioTemplateId, accent:
   const picture = <img src={image} width={w} height={h} style={{ position: "absolute", left: 0, top: 0 }} alt="" />;
   const el = (
     <div style={{ display: "flex", position: "relative", width: w, height: h, background: W, color: K, overflow: "hidden" }}>
-      {id === "l-type" && (
-        <At left={0} top={0} width={388} height={480} overflow="hidden">
-          <At left={latin ? -40 : -96} top={latin ? -120 : -58} width={560} height={700} color={color} fontFamily={SERIF} fontSize={latin ? 620 : 500} lineHeight={1.12}>
-            {initial(card)}
-          </At>
-        </At>
-      )}
       {picture}
       {LAYOUTS[id](props)}
     </div>

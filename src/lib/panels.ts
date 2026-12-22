@@ -28,16 +28,10 @@ export const isFrameSize = (n: number) => Object.values(PANELS).some((p) => p.by
 // 基本款：純色塊與黑體，畫在 render.tsx
 export type ClassicTemplateId =
   | "p-minimal"
-  | "p-block"
-  | "p-center"
   | "p-geo"
   | "p-vertical"
-  | "p-monogram"
-  | "l-split"
   | "l-editorial"
-  | "l-dark"
   | "l-band"
-  | "l-blueprint"
   | "l-pattern";
 
 // 質感款：油墨網點插畫＋宋體、楷體，畫在 studio.tsx
@@ -50,7 +44,6 @@ export type StudioTemplateId =
   | "p-letter"
   | "l-topo"
   | "l-tile"
-  | "l-type"
   | "l-deco"
   | "l-ticket"
   | "l-sea";
@@ -68,21 +61,14 @@ export const TEMPLATES: Template[] = [
   { id: "p-letter", label: "直式・直書信箋", landscape: false, studio: true },
   { id: "l-topo", label: "橫式・等高線", landscape: true, studio: true },
   { id: "l-tile", label: "橫式・花磚", landscape: true, studio: true },
-  { id: "l-type", label: "橫式・巨字", landscape: true, studio: true },
   { id: "l-deco", label: "橫式・裝飾藝術", landscape: true, studio: true },
   { id: "l-ticket", label: "橫式・票券", landscape: true, studio: true },
   { id: "l-sea", label: "橫式・夜海", landscape: true, studio: true },
   { id: "p-minimal", label: "直式・極簡", landscape: false },
-  { id: "p-block", label: "直式・大色塊", landscape: false },
-  { id: "p-center", label: "直式・經典置中", landscape: false },
   { id: "p-geo", label: "直式・幾何", landscape: false },
   { id: "p-vertical", label: "直式・直書", landscape: false },
-  { id: "p-monogram", label: "直式・字首徽章", landscape: false },
-  { id: "l-split", label: "橫式・左右分欄", landscape: true },
   { id: "l-editorial", label: "橫式・雜誌大字", landscape: true },
-  { id: "l-dark", label: "橫式・黑底", landscape: true },
   { id: "l-band", label: "橫式・色帶", landscape: true },
-  { id: "l-blueprint", label: "橫式・藍圖", landscape: true },
   { id: "l-pattern", label: "橫式・圖紋", landscape: true },
 ];
 

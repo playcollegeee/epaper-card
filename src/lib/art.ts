@@ -325,11 +325,6 @@ function tile(a: AccentId): Layer[] {
   ];
 }
 
-/** 巨字的蓋層：白點由下往上變少，讓大字像印到一半墨淡掉 */
-function type(): Layer[] {
-  return [{ ink: 1, svg: `<defs>${linear("t", 150, 480, [[0, 0], [0.5, 0.35], [1, 0.93]])}</defs><rect width="400" height="480" fill="url(#t)"/>` }];
-}
-
 /** 裝飾藝術：黑底金線放射，QR 在中心 */
 export const DECO = { cx: 548, cy: 240 };
 function deco(a: AccentId): Layer[] {
@@ -433,13 +428,12 @@ const ART: Record<StudioTemplateId, { w: number; h: number; draw: (a: AccentId) 
   "p-letter": { w: 480, h: 720, draw: letter },
   "l-topo": { w: 720, h: 480, draw: topo },
   "l-tile": { w: 720, h: 480, draw: tile },
-  "l-type": { w: 720, h: 480, draw: type },
   "l-deco": { w: 720, h: 480, draw: deco },
   "l-ticket": { w: 720, h: 480, draw: ticket },
   "l-sea": { w: 720, h: 480, draw: sea },
 };
 
-// 插畫跟名片文字無關，畫過一次就留著（12 款 × 5 色，最多 60 張小 PNG）
+// 插畫跟名片文字無關，畫過一次就留著（11 款 × 5 色，最多 55 張小 PNG）
 const cache = new Map<string, Promise<string>>();
 export function art(id: StudioTemplateId, accent: AccentId): Promise<string> {
   const key = `${id}:${accent}`;
