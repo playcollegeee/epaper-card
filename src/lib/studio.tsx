@@ -57,7 +57,7 @@ function halves(text: string): [string, string] {
 }
 
 /** 一行文字：放不下就縮小，縮到太小就拆兩行。spacing 是字級的倍數 */
-function Line({ text, max, size, spacing = 0, style = {} }: { text: string; max: number; size: number; spacing?: number; style?: Style }) {
+export function Line({ text, max, size, spacing = 0, style = {} }: { text: string; max: number; size: number; spacing?: number; style?: Style }) {
   if (!text) return null;
   const gap = isAscii(text) ? Math.min(spacing, 0.04) : spacing;
   let rows = [text];
@@ -120,7 +120,7 @@ function Column({ text, h, size, width, gap = 0.12, style = {} }: { text: string
 }
 
 /** 絕對定位的區塊 */
-function At({ children, ...pos }: { children?: ReactNode } & CSSProperties) {
+export function At({ children, ...pos }: { children?: ReactNode } & CSSProperties) {
   return <div style={{ position: "absolute", display: "flex", flexDirection: "column", ...pos }}>{children}</div>;
 }
 
@@ -133,7 +133,7 @@ type Props = {
   site: string; // QR 連結的文字
 };
 
-function Qr({ card, px }: { card: CardData; px: number }) {
+export function Qr({ card, px }: { card: CardData; px: number }) {
   const qr = qrSvg(lineUrl(card.line), px);
   if (!qr) return null;
   // 外層固定大小：網址長短不同時 QR 置中，版面不會跳
@@ -158,7 +158,7 @@ function Contacts({ p, max, size, align = "flex-start", style = {} }: { p: Props
   );
 }
 
-const initial = (card: CardData) => [...(card.name || card.org)][0] ?? "";
+export const initial = (card: CardData) => [...(card.name || card.org)][0] ?? "";
 
 function inkCard(p: Props) {
   const { card } = p;
@@ -430,6 +430,20 @@ const LAYOUTS: Record<StudioTemplateId, (p: Props) => ReactElement> = {
   "l-sea": seaCard,
 };
 
+/** 英數字型固定取整組，中文字型只取這張名片用到的字；兩邊都去掉重複，方便快取 */
+export async function loadFonts(used: string) {
+  const ascii = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join("");
+  const text = [...new Set(used + ascii)].sort().join("");
+  return Promise.all(
+    FONTS.map(async (f) => ({
+      name: f.name,
+      data: await loadFont(f.latin ? ascii : text, f.weight, f.family),
+      weight: 400 as const,
+      style: "normal" as const,
+    })),
+  );
+}
+
 export async function renderStudio(card: CardData, id: StudioTemplateId, accent: AccentId): Promise<Buffer> {
   const [w, h] = isLandscape(id) ? [720, 480] : [480, 720];
   const color = ACCENTS.find((a) => a.id === accent)?.color ?? K;
@@ -444,17 +458,9 @@ export async function renderStudio(card: CardData, id: StudioTemplateId, accent:
     site: site && qrKind(card.line) === "LINE" ? `LINE ${site}` : site,
   };
 
-  // 英數字型固定取整組，中文字型只取這張名片用到的字；兩邊都去掉重複，方便快取
-  const ascii = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join("");
-  const text = [...new Set(`${Object.values(card).join("")}${site}職稱電話信箱網站印LINE　…${ascii}`)].sort().join("");
-  const [image, ...fonts] = await Promise.all([
+  const [image, fonts] = await Promise.all([
     art(id, accent),
-    ...FONTS.map(async (f) => ({
-      name: f.name,
-      data: await loadFont(f.latin ? ascii : text, f.weight, f.family),
-      weight: 400 as const,
-      style: "normal" as const,
-    })),
+    loadFonts(`${Object.values(card).join("")}${site}職稱電話信箱網站印LINE　…`),
   ]);
 
   // eslint-disable-next-line @next/next/no-img-element

@@ -25,8 +25,9 @@ const FIELDS: { key: keyof CardData; label: string; hint: string; type?: string 
 ];
 
 const TEMPLATE_GROUPS = [
-  { title: "質感款", note: "油墨網點插畫、宋體與楷體", items: TEMPLATES.filter((t) => t.studio) },
-  { title: "基本款", note: "純色塊、黑體", items: TEMPLATES.filter((t) => !t.studio) },
+  { title: "質感款", note: "油墨網點插畫、宋體與楷體", items: TEMPLATES.filter((t) => t.series === "studio") },
+  { title: "魔法陣", note: "掃 QR 為主，不印電話與 Email；固定配色", items: TEMPLATES.filter((t) => t.series === "magic") },
+  { title: "基本款", note: "純色塊、黑體", items: TEMPLATES.filter((t) => !t.series) },
 ];
 
 export default function Editor() {

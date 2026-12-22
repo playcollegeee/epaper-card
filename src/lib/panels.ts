@@ -48,22 +48,29 @@ export type StudioTemplateId =
   | "l-ticket"
   | "l-sea";
 
-export type TemplateId = ClassicTemplateId | StudioTemplateId;
+// 魔法陣：QR 在陣心，兩種定案配色，畫在 magic.tsx
+export type MagicTemplateId = "p-magic" | "p-magic-gray" | "l-magic" | "l-magic-gray";
 
-export type Template = { id: TemplateId; label: string; landscape: boolean; studio?: true };
+export type TemplateId = ClassicTemplateId | StudioTemplateId | MagicTemplateId;
+
+export type Template = { id: TemplateId; label: string; landscape: boolean; series?: "studio" | "magic" };
 
 export const TEMPLATES: Template[] = [
-  { id: "p-ink", label: "直式・遠山", landscape: false, studio: true },
-  { id: "p-rosette", label: "直式・雕版花紋", landscape: false, studio: true },
-  { id: "p-riso", label: "直式・疊色印刷", landscape: false, studio: true },
-  { id: "p-leaf", label: "直式・枝葉", landscape: false, studio: true },
-  { id: "p-dawn", label: "直式・拱窗晨光", landscape: false, studio: true },
-  { id: "p-letter", label: "直式・直書信箋", landscape: false, studio: true },
-  { id: "l-topo", label: "橫式・等高線", landscape: true, studio: true },
-  { id: "l-tile", label: "橫式・花磚", landscape: true, studio: true },
-  { id: "l-deco", label: "橫式・裝飾藝術", landscape: true, studio: true },
-  { id: "l-ticket", label: "橫式・票券", landscape: true, studio: true },
-  { id: "l-sea", label: "橫式・夜海", landscape: true, studio: true },
+  { id: "p-ink", label: "直式・遠山", landscape: false, series: "studio" },
+  { id: "p-rosette", label: "直式・雕版花紋", landscape: false, series: "studio" },
+  { id: "p-riso", label: "直式・疊色印刷", landscape: false, series: "studio" },
+  { id: "p-leaf", label: "直式・枝葉", landscape: false, series: "studio" },
+  { id: "p-dawn", label: "直式・拱窗晨光", landscape: false, series: "studio" },
+  { id: "p-letter", label: "直式・直書信箋", landscape: false, series: "studio" },
+  { id: "l-topo", label: "橫式・等高線", landscape: true, series: "studio" },
+  { id: "l-tile", label: "橫式・花磚", landscape: true, series: "studio" },
+  { id: "l-deco", label: "橫式・裝飾藝術", landscape: true, series: "studio" },
+  { id: "l-ticket", label: "橫式・票券", landscape: true, series: "studio" },
+  { id: "l-sea", label: "橫式・夜海", landscape: true, series: "studio" },
+  { id: "p-magic", label: "直式・魔法陣米色", landscape: false, series: "magic" },
+  { id: "p-magic-gray", label: "直式・魔法陣灰色", landscape: false, series: "magic" },
+  { id: "l-magic", label: "橫式・魔法陣米色", landscape: true, series: "magic" },
+  { id: "l-magic-gray", label: "橫式・魔法陣灰色", landscape: true, series: "magic" },
   { id: "p-minimal", label: "直式・極簡", landscape: false },
   { id: "p-geo", label: "直式・幾何", landscape: false },
   { id: "p-vertical", label: "直式・直書", landscape: false },
@@ -96,4 +103,5 @@ export const DEFAULT_ACCENT: AccentId = "blue";
 export const toAccentId = (v: string | null | undefined): AccentId =>
   ACCENTS.find((a) => a.id === v)?.id ?? DEFAULT_ACCENT;
 
-export const isStudio = (id: TemplateId): id is StudioTemplateId => TEMPLATES.find((t) => t.id === id)?.studio ?? false;
+export const isStudio = (id: TemplateId): id is StudioTemplateId => TEMPLATES.find((t) => t.id === id)?.series === "studio";
+export const isMagic = (id: TemplateId): id is MagicTemplateId => TEMPLATES.find((t) => t.id === id)?.series === "magic";

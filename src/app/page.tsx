@@ -63,7 +63,7 @@ export default function Home() {
       </section>
 
       <section id="styles">
-        <h2>直的、橫的，十七種版型</h2>
+        <h2>直的、橫的，二十一種版型</h2>
         <p className="sub">換版型、換主題色都只要點一下，不用重印。</p>
         <div className="styles">
           {STYLES.map((s) => (
