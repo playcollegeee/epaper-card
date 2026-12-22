@@ -6,7 +6,7 @@ const q = (style: string, accent: string) =>
   `/api/preview?${new URLSearchParams({ ...DEMO_CARD, panel: "370", style, accent })}`;
 
 const STYLES = [
-  { style: "p-block", accent: "red", label: "直式・大色塊", ratio: "480 / 720" },
+  { style: "p-ink", accent: "red", label: "直式・遠山", ratio: "480 / 720" },
   { style: "p-vertical", accent: "green", label: "直式・直書", ratio: "480 / 720" },
   { style: "l-editorial", accent: "blue", label: "橫式・雜誌大字", ratio: "720 / 480" },
 ];
@@ -63,7 +63,7 @@ export default function Home() {
       </section>
 
       <section id="styles">
-        <h2>直的、橫的，十二種版型</h2>
+        <h2>直的、橫的，二十七種版型</h2>
         <p className="sub">換版型、換主題色都只要點一下，不用重印。</p>
         <div className="styles">
           {STYLES.map((s) => (

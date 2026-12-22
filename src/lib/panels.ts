@@ -25,34 +25,72 @@ export const isFrameSize = (n: number) => Object.values(PANELS).some((p) => p.by
 
 // 名片版型（3.7 吋用；1.54 吋只有一種）
 // 橫式版型先畫成 720×480，再轉 90 度塞進直式面板
-export type TemplateId =
+// 基本款：純色塊與黑體，畫在 render.tsx
+export type ClassicTemplateId =
   | "p-minimal"
-  | "p-block"
-  | "p-center"
   | "p-geo"
   | "p-vertical"
-  | "p-monogram"
-  | "l-split"
   | "l-editorial"
-  | "l-dark"
   | "l-band"
-  | "l-blueprint"
   | "l-pattern";
 
-export type Template = { id: TemplateId; label: string; landscape: boolean };
+// 質感款：油墨網點插畫＋宋體、楷體，畫在 studio.tsx
+export type StudioTemplateId =
+  | "p-ink"
+  | "p-rosette"
+  | "p-riso"
+  | "p-leaf"
+  | "p-dawn"
+  | "p-letter"
+  | "l-topo"
+  | "l-tile"
+  | "l-deco"
+  | "l-ticket"
+  | "l-sea";
+
+// 魔法陣：QR 在陣心，兩種定案配色，畫在 magic.tsx
+export type MagicTemplateId = "p-magic" | "p-magic-gray" | "l-magic" | "l-magic-gray";
+
+// 特殊款其他主題：QR 是畫面主角，畫在 special.tsx
+export type SpecialTemplateId =
+  | "p-star"
+  | "p-rose"
+  | "p-map"
+  | "l-star"
+  | "l-rose"
+  | "l-map";
+
+export type TemplateId = ClassicTemplateId | StudioTemplateId | MagicTemplateId | SpecialTemplateId;
+
+export type Template = { id: TemplateId; label: string; landscape: boolean; series?: "studio" | "special" };
 
 export const TEMPLATES: Template[] = [
+  { id: "p-ink", label: "直式・遠山", landscape: false, series: "studio" },
+  { id: "p-rosette", label: "直式・雕版花紋", landscape: false, series: "studio" },
+  { id: "p-riso", label: "直式・疊色印刷", landscape: false, series: "studio" },
+  { id: "p-leaf", label: "直式・枝葉", landscape: false, series: "studio" },
+  { id: "p-dawn", label: "直式・拱窗晨光", landscape: false, series: "studio" },
+  { id: "p-letter", label: "直式・直書信箋", landscape: false, series: "studio" },
+  { id: "l-topo", label: "橫式・等高線", landscape: true, series: "studio" },
+  { id: "l-tile", label: "橫式・花磚", landscape: true, series: "studio" },
+  { id: "l-deco", label: "橫式・裝飾藝術", landscape: true, series: "studio" },
+  { id: "l-ticket", label: "橫式・票券", landscape: true, series: "studio" },
+  { id: "l-sea", label: "橫式・夜海", landscape: true, series: "studio" },
+  { id: "p-magic", label: "直式・魔法陣米色", landscape: false, series: "special" },
+  { id: "p-magic-gray", label: "直式・魔法陣灰色", landscape: false, series: "special" },
+  { id: "l-magic", label: "橫式・魔法陣米色", landscape: true, series: "special" },
+  { id: "l-magic-gray", label: "橫式・魔法陣灰色", landscape: true, series: "special" },
+  { id: "p-star", label: "直式・星象盤", landscape: false, series: "special" },
+  { id: "p-rose", label: "直式・玫瑰窗", landscape: false, series: "special" },
+  { id: "p-map", label: "直式・藏寶圖", landscape: false, series: "special" },
+  { id: "l-star", label: "橫式・星象盤", landscape: true, series: "special" },
+  { id: "l-rose", label: "橫式・玫瑰窗", landscape: true, series: "special" },
+  { id: "l-map", label: "橫式・藏寶圖", landscape: true, series: "special" },
   { id: "p-minimal", label: "直式・極簡", landscape: false },
-  { id: "p-block", label: "直式・大色塊", landscape: false },
-  { id: "p-center", label: "直式・經典置中", landscape: false },
   { id: "p-geo", label: "直式・幾何", landscape: false },
   { id: "p-vertical", label: "直式・直書", landscape: false },
-  { id: "p-monogram", label: "直式・字首徽章", landscape: false },
-  { id: "l-split", label: "橫式・左右分欄", landscape: true },
   { id: "l-editorial", label: "橫式・雜誌大字", landscape: true },
-  { id: "l-dark", label: "橫式・黑底", landscape: true },
   { id: "l-band", label: "橫式・色帶", landscape: true },
-  { id: "l-blueprint", label: "橫式・藍圖", landscape: true },
   { id: "l-pattern", label: "橫式・圖紋", landscape: true },
 ];
 
@@ -79,3 +117,8 @@ export const DEFAULT_ACCENT: AccentId = "blue";
 
 export const toAccentId = (v: string | null | undefined): AccentId =>
   ACCENTS.find((a) => a.id === v)?.id ?? DEFAULT_ACCENT;
+
+export const isStudio = (id: TemplateId): id is StudioTemplateId => TEMPLATES.find((t) => t.id === id)?.series === "studio";
+export const isMagic = (id: TemplateId): id is MagicTemplateId => /^[pl]-magic(-gray)?$/.test(id);
+export const isSpecial = (id: TemplateId): id is SpecialTemplateId =>
+  !isMagic(id) && TEMPLATES.find((t) => t.id === id)?.series === "special";

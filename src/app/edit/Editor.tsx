@@ -24,6 +24,12 @@ const FIELDS: { key: keyof CardData; label: string; hint: string; type?: string 
   { key: "line", label: "QR code 連結", hint: "LINE ID、LINE 加好友網址或任何網址；空白就不放" },
 ];
 
+const TEMPLATE_GROUPS = [
+  { title: "質感款", note: "油墨網點插畫、宋體與楷體", items: TEMPLATES.filter((t) => t.series === "studio") },
+  { title: "特殊款", note: "掃 QR 為主，不印電話與 Email；固定配色", items: TEMPLATES.filter((t) => t.series === "special") },
+  { title: "基本款", note: "純色塊、黑體", items: TEMPLATES.filter((t) => !t.series) },
+];
+
 export default function Editor() {
   const [card, setCard] = useState<CardData>(DEMO_CARD);
   const [panel, setPanel] = useState<PanelId>(DEFAULT_PANEL);
@@ -101,21 +107,28 @@ export default function Editor() {
         {panel === "370" && (
           <fieldset className="group">
             <legend>版型</legend>
-            <div className="templates">
-              {TEMPLATES.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  className={`tpl${style === t.id ? " on" : ""}`}
-                  aria-pressed={style === t.id}
-                  onClick={() => setStyle(t.id)}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/api/preview?${base}&style=${t.id}`} alt="" loading="lazy" />
-                  <span>{t.label}</span>
-                </button>
-              ))}
-            </div>
+            {TEMPLATE_GROUPS.map((g) => (
+              <div key={g.title} className="tplgroup">
+                <h3>
+                  {g.title}<small>{g.note}</small>
+                </h3>
+                <div className="templates">
+                  {g.items.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className={`tpl${style === t.id ? " on" : ""}`}
+                      aria-pressed={style === t.id}
+                      onClick={() => setStyle(t.id)}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/api/preview?${base}&style=${t.id}`} alt="" loading="lazy" />
+                      <span>{t.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
           </fieldset>
         )}
         <fieldset className="group">
