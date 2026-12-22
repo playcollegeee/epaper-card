@@ -3,7 +3,7 @@ import { DEMO_CARD } from "@/lib/card";
 import RefreshCard from "./RefreshCard";
 
 const q = (style: string, accent: string) =>
-  `/api/preview?${new URLSearchParams({ ...DEMO_CARD, panel: "370", style, accent })}`;
+  `/api/preview?${new URLSearchParams({ ...DEMO_CARD, style, accent })}`;
 
 const STYLES = [
   { style: "p-ink", accent: "red", label: "直式・遠山", ratio: "480 / 720" },

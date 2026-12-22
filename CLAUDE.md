@@ -19,7 +19,7 @@
 - 特殊款的魔法陣（`src/lib/magic.tsx`，2026-12-14 使用者定案兩種配色，直式橫式都要）：米色版＝灰綠底黑線；灰色版＝灰底白線暖黃點綴。QR 在陣心
 - 使用者已刪除的版型，不要加回來（2026-12-22）：巨字、大色塊、經典置中、字首徽章、左右分欄、黑底、藍圖、電路晶片、節氣輪、齒輪、塔羅牌
 - 名片欄位：姓名、職稱、公司、電話、Email、QR 連結（LINE ID 或任何網址）；示範資料是虛構人物
-- 面板（`src/lib/panels.ts`）：預設 3.7 吋 480×720 直式，一張 172,800 bytes，伺服器先轉 180 度，裝置照順序邊下載邊送面板；另支援 1.54 吋 240×240（28,800 bytes）。色碼 0 黑 1 白 2 黃 3 紅 5 藍 6 綠；調色盤與 `D:\dev\epaper\epd154_colortest\epd154_palette.py` 同步，改一邊要改另一邊。3.7 吋還沒拍色卡，暫用 1.54 吋調色盤
+- 面板（`src/lib/panels.ts` PANEL）：只做 3.7 吋（2026-12-22 使用者決定拿掉 1.54 吋，不要加回來）， 480×720 直式，一張 172,800 bytes，伺服器先轉 180 度，裝置照順序邊下載邊送面板。色碼 0 黑 1 白 2 黃 3 紅 5 藍 6 綠；調色盤與 `D:\dev\epaper\epd154_colortest\epd154_palette.py` 同步，改一邊要改另一邊。3.7 吋還沒拍色卡，暫用 1.54 吋調色盤
 - 裝置 API `GET /api/epd/<序號>`：回 ETag，裝置帶 If-None-Match，沒變回 304（裝置就不刷新、省電）
 - 伺服器地區 hnd1 東京（跟 Supabase epaper-card 同區）
 - 發布：`PUT /api/cards/<序號>`（Bearer EPD_ADMIN_KEY，暫時做法）→ 存 Supabase Storage 私有 bucket `epd-frames`；裝置下載需 Bearer EPD_DEVICE_KEY（demo 免）

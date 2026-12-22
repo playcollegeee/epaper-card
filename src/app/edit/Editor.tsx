@@ -5,13 +5,11 @@ import { DEMO_CARD, LIMITS, type CardData } from "@/lib/card";
 import {
   ACCENTS,
   DEFAULT_ACCENT,
-  DEFAULT_PANEL,
   DEFAULT_TEMPLATE,
   isLandscape,
-  PANELS,
+  PANEL,
   TEMPLATES,
   type AccentId,
-  type PanelId,
   type TemplateId,
 } from "@/lib/panels";
 
@@ -32,16 +30,12 @@ const TEMPLATE_GROUPS = [
 
 export default function Editor() {
   const [card, setCard] = useState<CardData>(DEMO_CARD);
-  const [panel, setPanel] = useState<PanelId>(DEFAULT_PANEL);
   const [style, setStyle] = useState<TemplateId>(DEFAULT_TEMPLATE);
   const [accent, setAccent] = useState<AccentId>(DEFAULT_ACCENT);
   // 縮圖用的內容（不含版型）；大預覽再加上版型
-  const [base, setBase] = useState(() =>
-    new URLSearchParams({ ...DEMO_CARD, panel: DEFAULT_PANEL, accent: DEFAULT_ACCENT }).toString(),
-  );
+  const [base, setBase] = useState(() => new URLSearchParams({ ...DEMO_CARD, accent: DEFAULT_ACCENT }).toString());
   const query = `${base}&style=${style}`;
-  const landscape = panel === "370" && isLandscape(style);
-  const [w, h] = landscape ? [PANELS[panel].h, PANELS[panel].w] : [PANELS[panel].w, PANELS[panel].h];
+  const [w, h] = isLandscape(style) ? [PANEL.h, PANEL.w] : [PANEL.w, PANEL.h];
   const [loading, setLoading] = useState(true);
   const imgRef = useRef<HTMLImageElement>(null);
   const [device, setDevice] = useState("");
@@ -60,7 +54,7 @@ export default function Editor() {
     const res = await fetch(`/api/cards/${encodeURIComponent(device)}`, {
       method: "PUT",
       headers: { Authorization: `Bearer ${adminKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ ...card, panel, style, accent }),
+      body: JSON.stringify({ ...card, style, accent }),
     });
     const j = await res.json().catch(() => ({}));
     setMsg(res.ok ? "已發布。按一下名片上的按鍵就會更新（約 30 秒）。" : `發布失敗：${j.error ?? res.status}`);
@@ -68,9 +62,9 @@ export default function Editor() {
 
   // 停手 0.5 秒才重新產生預覽，避免每打一個字就請伺服器畫一次
   useEffect(() => {
-    const t = setTimeout(() => setBase(new URLSearchParams({ ...card, panel, accent }).toString()), 500);
+    const t = setTimeout(() => setBase(new URLSearchParams({ ...card, accent }).toString()), 500);
     return () => clearTimeout(t);
-  }, [card, panel, accent]);
+  }, [card, accent]);
   // 換內容就顯示「產生中」；圖片若在程式接手前就載完（第一次開頁），直接當作已完成
   useEffect(() => setLoading(!imgRef.current?.complete), [query]);
 
@@ -79,17 +73,6 @@ export default function Editor() {
   return (
     <div className="editor">
       <form onSubmit={(e) => e.preventDefault()}>
-        <fieldset className="group">
-          <legend>名片尺寸</legend>
-          <div className="chips">
-            {(Object.keys(PANELS) as PanelId[]).map((id) => (
-              <label key={id} className="chip">
-                <input type="radio" name="panel" checked={panel === id} onChange={() => setPanel(id)} />
-                <span>{PANELS[id].label}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
         <fieldset className="group">
           <legend>主題色</legend>
           <div className="chips">
@@ -104,33 +87,31 @@ export default function Editor() {
             ))}
           </div>
         </fieldset>
-        {panel === "370" && (
-          <fieldset className="group">
-            <legend>版型</legend>
-            {TEMPLATE_GROUPS.map((g) => (
-              <div key={g.title} className="tplgroup">
-                <h3>
-                  {g.title}<small>{g.note}</small>
-                </h3>
-                <div className="templates">
-                  {g.items.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      className={`tpl${style === t.id ? " on" : ""}`}
-                      aria-pressed={style === t.id}
-                      onClick={() => setStyle(t.id)}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={`/api/preview?${base}&style=${t.id}`} alt="" loading="lazy" />
-                      <span>{t.label}</span>
-                    </button>
-                  ))}
-                </div>
+        <fieldset className="group">
+          <legend>版型</legend>
+          {TEMPLATE_GROUPS.map((g) => (
+            <div key={g.title} className="tplgroup">
+              <h3>
+                {g.title}<small>{g.note}</small>
+              </h3>
+              <div className="templates">
+                {g.items.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={`tpl${style === t.id ? " on" : ""}`}
+                    aria-pressed={style === t.id}
+                    onClick={() => setStyle(t.id)}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/api/preview?${base}&style=${t.id}`} alt="" loading="lazy" />
+                    <span>{t.label}</span>
+                  </button>
+                ))}
               </div>
-            ))}
-          </fieldset>
-        )}
+            </div>
+          ))}
+        </fieldset>
         <fieldset className="group">
           <legend>名片內容</legend>
           <div className="fields">
@@ -186,7 +167,7 @@ export default function Editor() {
         <p className="hand-note" aria-live="polite">
           {loading ? "產生預覽中…" : `${w} × ${h}，六色電子紙`}
         </p>
-        {panel === "370" && <p className="tiny">3.7 吋顏色暫用 1.54 吋色卡模擬，實測後再校正。</p>}
+        <p className="tiny">顏色為模擬，3.7 吋面板實測後再校正。</p>
       </div>
     </div>
   );
