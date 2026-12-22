@@ -4,7 +4,7 @@
 
 import sharp from "sharp";
 
-import { PANELS, DEFAULT_PANEL, type PanelId } from "./panels";
+import { PANEL } from "./panels";
 export * from "./panels";
 
 // 色碼：0 黑 1 白 2 黃 3 紅 5 藍 6 綠；兩碼不同＝2×2 棋盤格混色
@@ -60,20 +60,16 @@ function nearestIndex(r: number, g: number, b: number): number {
 }
 
 export type Converted = {
-  frame: Buffer; // 給裝置（1.54 吋 28,800 bytes；3.7 吋 172,800 bytes）
-  preview: Buffer; // 模擬面板顏色的 PNG（放大 2 倍）
+  frame: Buffer; // 給裝置（172,800 bytes）
+  preview: Buffer; // 模擬面板顏色的 PNG
 };
 
 /**
- * 把任意圖片轉成指定面板的格式。名片以文字和色塊為主，用「最接近色」不抖動，字比較乾淨。
+ * 把任意圖片轉成面板格式。名片以文字和色塊為主，用「最接近色」不抖動，字比較乾淨。
  * 每像素 4 bit，行優先，高半字節 = 偶數 x。
  */
-export async function convert(
-  input: Buffer,
-  panelId: PanelId = DEFAULT_PANEL,
-  landscape = false,
-): Promise<Converted> {
-  const { w: W, h: H, rotate180, bytes } = PANELS[panelId];
+export async function convert(input: Buffer, landscape = false): Promise<Converted> {
+  const { w: W, h: H, bytes } = PANEL;
   // 橫式版型：版面是 720×480，順時針轉 90 度塞進直式面板（拿名片時往左轉就是正的；方向待實機確認）
   const { data } = await sharp(input)
     .flatten({ background: "#ffffff" })
@@ -91,8 +87,8 @@ export async function convert(
       const i = nearestIndex(data[o], data[o + 1], data[o + 2]);
       const code = PALETTE[i].pair[(x + y) & 1];
       // 轉 180 度：(x, y) 寫到面板的 (W-1-x, H-1-y)
-      const px = rotate180 ? W - 1 - x : x;
-      const py = rotate180 ? H - 1 - y : y;
+      const px = W - 1 - x;
+      const py = H - 1 - y;
       const byte = py * (W / 2) + (px >> 1);
       frame[byte] |= (px & 1) === 0 ? code << 4 : code;
       const c = PALETTE[i].rgb;
@@ -102,13 +98,10 @@ export async function convert(
     }
   }
 
-  // 預覽圖是正著看的樣子（不轉）；小面板放大 2 倍
-  const scale = W < 400 ? 2 : 1;
-  let preview = await sharp(shown, { raw: { width: W, height: H, channels: 3 } })
-    .resize(W * scale, H * scale, { kernel: "nearest" })
+  // 預覽圖是正著看的樣子（不轉 180 度）；橫式轉回橫的給人看
+  const preview = await sharp(shown, { raw: { width: W, height: H, channels: 3 } })
+    .rotate(landscape ? 270 : 0)
     .png()
     .toBuffer();
-  // 預覽轉回橫的給人看（sharp 一條流程裡旋轉會先於縮放，所以分兩步）
-  if (landscape) preview = await sharp(preview).rotate(270).png().toBuffer();
   return { frame, preview };
 }

@@ -1,6 +1,5 @@
 // 名片排版：用 next/og 把版面畫成 PNG，再交給 epd.ts 轉成面板格式
-//   1.54 吋（240×240）：一種版型
-//   3.7 吋：基本款 6 種版型（直式 480×720、橫式 720×480 各三種），可選主題色；質感款在 studio.tsx
+//   基本款 6 種版型（直式 480×720、橫式 720×480 各三種），可選主題色；質感款在 studio.tsx
 // 參考 Vistaprint 2026 名片趨勢與 PRO360 名片範例，挑電子紙做得到的：細線留白、直書、重複圖紋、撞色
 // 設計原則：通用、任何行業都能用；大色塊和粗線只用面板純色（ACCENTS），小字一律黑或白
 
@@ -11,11 +10,9 @@ import { lineLabel, lineUrl, qrKind, type CardData } from "./card";
 import {
   ACCENTS,
   DEFAULT_ACCENT,
-  DEFAULT_PANEL,
   isLandscape,
-  PANELS,
+  PANEL,
   type AccentId,
-  type PanelId,
   type ClassicTemplateId,
 } from "./epd";
 
@@ -145,27 +142,6 @@ function qrBlock(p: Parts, px: number, color = "#000000") {
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
       {qrImg(p.qrUrl, px)}
       {qrCaption(p, 18, color)}
-    </div>
-  );
-}
-
-/** 1.54 吋：240×240，左資訊右 QR，底部主題色條 */
-function layout154(p: Parts) {
-  const { card, t } = p;
-  return (
-    <div style={page(240, 240, { flexDirection: "column" })}>
-      <div style={{ display: "flex", flexDirection: "column", padding: "18px 14px 0 14px" }}>
-        <div style={{ fontSize: fitSize(card.name, 212, 38, 2), fontWeight: 700, letterSpacing: 2 }}>{card.name}</div>
-        <div style={{ fontSize: 16, marginTop: 2, color: t.accentText }}>{card.title}</div>
-        <div style={{ fontSize: 13, marginTop: 4 }}>{card.org}</div>
-      </div>
-      <div style={{ display: "flex", flex: 1, alignItems: "flex-end", justifyContent: "space-between", padding: "0 10px 8px 14px" }}>
-        <div style={{ display: "flex", flexDirection: "column", fontSize: 12, marginBottom: 4, maxWidth: 110 }}>
-          {card.phone ? <div>{card.phone}</div> : null}
-        </div>
-        {qrImg(p.qrUrl, 108)}
-      </div>
-      <div style={{ display: "flex", height: 10, background: t.accent }} />
     </div>
   );
 }
@@ -346,7 +322,6 @@ const LAYOUTS: Record<ClassicTemplateId, (p: Parts) => ReactElement> = {
 
 export async function renderCard(
   card: CardData,
-  panelId: PanelId = DEFAULT_PANEL,
   template: ClassicTemplateId = "p-minimal",
   accent: AccentId = DEFAULT_ACCENT,
 ): Promise<Buffer> {
@@ -355,16 +330,9 @@ export async function renderCard(
   const allText = `${card.name}${card.title}${card.org}${card.phone}${card.email}${label}LINE網站…`;
   const [regular, bold] = await Promise.all([loadFont(allText, 400), loadFont(allText, 700)]);
 
-  let w = PANELS[panelId].w;
-  let h = PANELS[panelId].h;
-  let el: ReactElement;
-  if (panelId === "154") el = layout154(parts);
-  else {
-    if (isLandscape(template)) [w, h] = [h, w];
-    el = LAYOUTS[template](parts);
-  }
+  const [w, h] = isLandscape(template) ? [PANEL.h, PANEL.w] : [PANEL.w, PANEL.h];
 
-  const img = new ImageResponse(el, {
+  const img = new ImageResponse(LAYOUTS[template](parts), {
     width: w,
     height: h,
     fonts: [
