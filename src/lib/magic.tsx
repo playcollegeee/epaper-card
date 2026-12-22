@@ -1,4 +1,4 @@
-// 魔法陣系列（3.7 吋）：QR 在陣心，以掃描為重點，只放姓名、職稱、公司
+// 特殊款的魔法陣（3.7 吋，其他主題在 special.tsx）：QR 在陣心，以掃描為重點，只放姓名、職稱、公司
 //   2026-12-14 使用者定案兩種配色，固定不隨主題色改變：
 //   米色版＝灰綠底（綠白交錯，面板做不出真米色）、黑線、自創符文
 //   灰色版＝灰底（黑白交錯）、白線、暖黃點綴（紅黃交錯）、北歐符文
@@ -19,11 +19,11 @@ const W = "#ffffff";
 
 const rad = (deg: number) => ((deg - 90) * Math.PI) / 180;
 /** 圓上的點，0 度在正上方、順時針 */
-const on = (cx: number, cy: number, r: number, deg: number): [string, string] => [
+export const on = (cx: number, cy: number, r: number, deg: number): [string, string] => [
   (cx + r * Math.cos(rad(deg))).toFixed(1),
   (cy + r * Math.sin(rad(deg))).toFixed(1),
 ];
-const diamond = (x: number, y: number, r: number, fill: string) =>
+export const diamond = (x: number, y: number, r: number, fill: string) =>
   `<path d="M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z" fill="${fill}" stroke="none"/>`;
 
 /** 自創符文（不是任何真實文字）：16×22 的格子裡用幾筆直線、圓、三角組成 */
@@ -123,7 +123,7 @@ function grayCircle(w: number, h: number, cx: number, cy: number): string {
 }
 
 /** 陣心：白底 QR；沒填連結就放姓名第一個字，中間才不會空一塊 */
-function Core({ card, cx, cy, box, px }: { card: CardData; cx: number; cy: number; box: number; px: number }) {
+export function Core({ card, cx, cy, box, px }: { card: CardData; cx: number; cy: number; box: number; px: number }) {
   return (
     <At left={cx - box / 2} top={cy - box / 2} width={box} height={box} background={W} borderRadius={4} alignItems="center" justifyContent="center">
       {card.line ? (
@@ -222,7 +222,7 @@ const grayTrim = (landscape: boolean, scan: boolean) =>
       (scan ? `<path d="M233 492L240 484L247 492Z" fill="${GOLD}"/>` : "");
 
 /** 文字邊緣的過渡色會被轉成紫、藍雜點，先把每個像素歸到這款用到的幾個顏色 */
-async function snap(png: Buffer, colors: string[]): Promise<Buffer> {
+export async function snap(png: Buffer, colors: string[]): Promise<Buffer> {
   const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const set = colors.map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));
   for (let i = 0; i < data.length; i += 3) {
