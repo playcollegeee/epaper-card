@@ -35,6 +35,12 @@ const PALETTE = MEASURED.map(([a, b, rgb]) => ({
   rgb: rgb.map((v) => Math.min(255, (v * 255) / 140)) as [number, number, number],
 }));
 
+/** 純色色碼對應的 RGB（四捨五入），給油墨網點用 */
+export function inkRgb(code: number): [number, number, number] {
+  const hit = PALETTE.find((p) => p.pair[0] === code && p.pair[1] === code) ?? PALETTE[0];
+  return hit.rgb.map(Math.round) as [number, number, number];
+}
+
 // 加權距離（gamma 空間），權重同 Python 版
 const WEIGHT = [0.9, 1.77, 0.33];
 

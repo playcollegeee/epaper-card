@@ -12,23 +12,26 @@ import {
   ACCENTS,
   DEFAULT_ACCENT,
   DEFAULT_PANEL,
-  DEFAULT_TEMPLATE,
   isLandscape,
   PANELS,
   type AccentId,
   type PanelId,
-  type TemplateId,
+  type ClassicTemplateId,
 } from "./epd";
 
 // 中文字型：向 Google Fonts 取「只含用到的字」的子集，避免每次下載整套字型
 const fontCache = new Map<string, ArrayBuffer>();
-async function loadFont(text: string, weight: 400 | 700): Promise<ArrayBuffer> {
-  const key = `${weight}:${text}`;
+export async function loadFont(
+  text: string,
+  weight: 400 | 500 | 600 | 700 | 900,
+  family = "Noto Sans TC",
+): Promise<ArrayBuffer> {
+  const key = `${family}:${weight}:${text}`;
   const hit = fontCache.get(key);
   if (hit) return hit;
   const css = await (
     await fetch(
-      `https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@${weight}&text=${encodeURIComponent(text)}`,
+      `https://fonts.googleapis.com/css2?family=${family.replaceAll(" ", "+")}:wght@${weight}&text=${encodeURIComponent(text)}`,
     )
   ).text();
   const url = css.match(/src: url\((.+?)\) format\('(opentype|truetype)'\)/)?.[1];
@@ -40,7 +43,7 @@ async function loadFont(text: string, weight: 400 | 700): Promise<ArrayBuffer> {
 }
 
 /** QR code 畫成 SVG（每格整數像素、純黑白，電子紙上才掃得到） */
-function qrSvg(text: string, maxPx: number): { svg: string; size: number } | null {
+export function qrSvg(text: string, maxPx: number): { svg: string; size: number } | null {
   if (!text) return null;
   const qr = QRCode.create(text, { errorCorrectionLevel: "L" });
   const n = qr.modules.size;
@@ -527,7 +530,7 @@ function lPattern(p: Parts) {
   );
 }
 
-const LAYOUTS: Record<TemplateId, (p: Parts) => ReactElement> = {
+const LAYOUTS: Record<ClassicTemplateId, (p: Parts) => ReactElement> = {
   "p-minimal": pMinimal,
   "p-block": pBlock,
   "p-center": pCenter,
@@ -545,7 +548,7 @@ const LAYOUTS: Record<TemplateId, (p: Parts) => ReactElement> = {
 export async function renderCard(
   card: CardData,
   panelId: PanelId = DEFAULT_PANEL,
-  template: TemplateId = DEFAULT_TEMPLATE,
+  template: ClassicTemplateId = "p-minimal",
   accent: AccentId = DEFAULT_ACCENT,
 ): Promise<Buffer> {
   const label = lineLabel(card.line, 22);
